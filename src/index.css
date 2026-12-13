@@ -6162,3 +6162,113 @@ table.results-table {
     transform: translateY(0);
   }
 }
+
+/* ── Force Mobile App View on All iOS & Android Phones (even if Desktop Site mode is enabled) ── */
+html.kp-mobile-device .web-header,
+html.kp-mobile-device .web-home-portal,
+html.kp-mobile-device .web-only-section,
+html.kp-mobile-device .desktop-only-about,
+html.kp-mobile-device .desktop-nav,
+html.kp-mobile-device .header-key-badge,
+html.kp-mobile-device .home-hero-desktop-actions,
+html.kp-mobile-device .home-desktop-aside {
+  display: none !important;
+}
+
+html.kp-mobile-device .mobile-only-header,
+html.kp-mobile-device .mobile-home-portal,
+html.kp-mobile-device .mobile-only-section {
+  display: block !important;
+}
+
+html.kp-mobile-device .home-mobile-only {
+  display: flex !important;
+}
+
+html.kp-mobile-device .kp-mobile-header {
+  display: block !important;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0.65rem 1rem;
+}
+
+html.kp-mobile-device .kp-mobile-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+html.kp-mobile-device .kp-mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+html.kp-mobile-device .kp-mobile-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #15803d;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
+}
+
+html.kp-mobile-device .kp-mobile-title {
+  font-size: 1.42rem;
+  font-weight: 800;
+  color: #111827;
+  letter-spacing: -0.025em;
+}
+
+html.kp-mobile-device .kp-mobile-settings-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+html.kp-mobile-device .kp-mobile-bottom-nav {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-around;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  background: #ffffff;
+  border-top: 1px solid #e5e7eb;
+  padding: 0.45rem 0.5rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+}
+
+html.kp-mobile-device .app-main {
+  padding-bottom: 5.75rem !important;
+  padding-left: 0.9rem !important;
+  padding-right: 0.9rem !important;
+  max-width: 100%;
+  min-width: 0;
+}
+
+html.kp-mobile-device .table-wrap,
+html.kp-mobile-device .web-quiz-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}

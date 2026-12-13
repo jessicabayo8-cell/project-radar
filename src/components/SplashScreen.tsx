@@ -6,15 +6,13 @@ interface SplashScreenProps {
 }
 
 export function SplashScreen({ onDone }: SplashScreenProps) {
-  const [isMobile] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return false;
-    return window.matchMedia('(max-width: 768px)').matches;
-  });
-  const [phase, setPhase] = useState<'kpop' | 'keypop'>(() =>
-    typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)').matches
-      ? 'kpop'
-      : 'keypop',
-  );
+  const detectMobile = () => {
+    if (typeof window === 'undefined') return false;
+    if (document.documentElement.classList.contains('kp-mobile-device')) return true;
+    return Boolean(window.matchMedia?.('(max-width: 768px)').matches);
+  };
+  const [isMobile] = useState<boolean>(detectMobile);
+  const [phase, setPhase] = useState<'kpop' | 'keypop'>(() => (detectMobile() ? 'kpop' : 'keypop'));
   const [kpopExiting, setKpopExiting] = useState(false);
   const [fadingOut, setFadingOut] = useState(false);
 
