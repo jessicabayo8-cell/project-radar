@@ -28,6 +28,8 @@ import { mergeStudentRecords, SAMPLE_STUDENT_ROSTER, StudentRoster } from './com
 import { createEmptyAnswerKey } from './components/AnswerKeyEditor';
 import {
   AnswerKey,
+  ASSESSMENT_TYPE_LABELS,
+  AssessmentType,
   EcrSectionLink,
   LockedStudentSession,
   NavTab,
@@ -844,18 +846,23 @@ export function App() {
     department: string,
     gradeLevel: string,
     assignedClasses?: string[],
+    assessmentType?: AssessmentType,
+    pairedPreTestId?: string,
   ) => {
+    const typeLabel = ASSESSMENT_TYPE_LABELS[assessmentType ?? 'quiz'];
     const newQuiz: Quiz = {
       id: `quiz-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name,
       questionCount,
       includeOptionE,
+      assessmentType: assessmentType ?? 'quiz',
+      pairedPreTestId,
       department,
       gradeLevel,
       assignedClasses: assignedClasses && assignedClasses.length > 0 ? assignedClasses : undefined,
       answerKey: createEmptyAnswerKey(questionCount),
       createdAt: new Date().toISOString(),
-      subtitle: `${questionCount} Questions • Multiple Choice (${includeOptionE ? 'A–E' : 'A–D'})`,
+      subtitle: `${typeLabel} • ${questionCount} Questions • ${includeOptionE ? 'A–E' : 'A–D'}`,
     };
     const next = [newQuiz, ...quizzes];
     setQuizzes(next);
@@ -1291,6 +1298,9 @@ export function App() {
               <NewQuizModal
                 currentUser={currentUser}
                 availableSections={availableSections}
+                preTestOptions={visibleQuizzes.filter(
+                  (q) => q.assessmentType === 'pre_test' || /pre[- ]?test/i.test(q.name),
+                )}
                 onClose={() => setShowNewQuizModal(false)}
                 onCreate={handleCreateQuiz}
               />
@@ -1314,6 +1324,9 @@ export function App() {
               <NewQuizModal
                 currentUser={currentUser}
                 availableSections={availableSections}
+                preTestOptions={visibleQuizzes.filter(
+                  (q) => q.assessmentType === 'pre_test' || /pre[- ]?test/i.test(q.name),
+                )}
                 onClose={() => setShowNewQuizModal(false)}
                 onCreate={handleCreateQuiz}
               />
@@ -1324,6 +1337,8 @@ export function App() {
         {effectiveTab === 'quizzes' && selectedQuiz && (
           <QuizMenu
             quiz={selectedQuiz}
+            allQuizzes={visibleQuizzes}
+            allResults={results}
             teacherId={currentUser.id}
             isAdmin={isSuperAdminRole(currentUser.role)}
             defaultDepartment={currentUser.department}

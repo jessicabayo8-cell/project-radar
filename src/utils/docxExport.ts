@@ -1,4 +1,5 @@
 import { SectionMpsLmsReport } from './mpsLmsReport';
+import { AtRiskLearner, CompetencyHeatmapRow } from './yieldAnalytics';
 
 export interface DocxImageAsset {
   dataUrl: string;
@@ -1210,6 +1211,148 @@ export function buildSubjectDataStatisticsDocxBlob(params: {
       { centerCols: [0, 2, 3, 4, 5, 6, 7], fontSizeHalfPt: 19 },
     ),
   );
+
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${bodyParts.join('\n    ')}
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="540" w:footer="540" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+  return buildDocxPackageBlob({ documentXml });
+}
+
+export function buildRemediationPlanDocxBlob(params: {
+  quizName: string;
+  assessmentLabel: string;
+  sectionName: string;
+  schoolName?: string;
+  teacherName?: string;
+  mps: number;
+  studentCount: number;
+  heatmapRows: CompetencyHeatmapRow[];
+  atRiskLearners: AtRiskLearner[];
+}): Blob {
+  const {
+    quizName,
+    assessmentLabel,
+    sectionName,
+    schoolName,
+    teacherName,
+    mps,
+    studentCount,
+    heatmapRows,
+    atRiskLearners,
+  } = params;
+
+  const bodyParts: string[] = [];
+  bodyParts.push(
+    wParagraph('PROJECT KEYPOP — OPTIMIZED PEDAGOGY REMEDIATION PLAN', {
+      bold: true,
+      align: 'center',
+      sizeHalfPt: 26,
+      color: '14532D',
+      spaceAfter: 60,
+    }),
+  );
+  bodyParts.push(
+    wParagraph('Knowledge Evaluation and Yield Profiling for Optimized Pedagogy', {
+      italic: true,
+      align: 'center',
+      sizeHalfPt: 20,
+      color: '475569',
+      spaceAfter: 140,
+    }),
+  );
+  if (schoolName) {
+    bodyParts.push(wParagraph(`School: ${schoolName}`, { bold: true, sizeHalfPt: 21, spaceAfter: 40 }));
+  }
+  bodyParts.push(
+    wParagraph(`Assessment: ${quizName} (${assessmentLabel})   |   Section: ${sectionName}`, {
+      bold: true,
+      sizeHalfPt: 21,
+      spaceAfter: 40,
+    }),
+  );
+  bodyParts.push(
+    wParagraph(
+      `Examinees (N): ${studentCount}   |   Overall MPS: ${mps.toFixed(2)}%   |   Generated: ${new Date().toLocaleDateString()}`,
+      { sizeHalfPt: 20, color: '334155', spaceAfter: 160 },
+    ),
+  );
+
+  bodyParts.push(
+    wParagraph('I. Competency Mastery & Root-Cause Remediation Matrix', {
+      bold: true,
+      sizeHalfPt: 22,
+      color: '1E293B',
+      spaceAfter: 80,
+    }),
+  );
+
+  const priorityRows = heatmapRows.filter((r) => r.avgMasteryPercent < 75);
+  const matrixRows = (priorityRows.length > 0 ? priorityRows : heatmapRows).map((r) => [
+    r.competency,
+    r.itemNumbers.map((n) => `Q${n}`).join(', '),
+    `${r.avgMasteryPercent.toFixed(1)}% (${r.status})`,
+    `${r.topDistractorSummary}\n${r.rootCause}`,
+    r.remediationPlan,
+  ]);
+
+  bodyParts.push(
+    wTable(
+      ['Competency / Cluster', 'Items', 'Mastery', 'Distractor & Root Cause', 'Actionable Remediation Strategy'],
+      matrixRows.length > 0
+        ? matrixRows
+        : [['All Competencies', '—', '≥ 75%', 'No least-mastered skills detected.', 'Continue enrichment activities.']],
+      [2000, 1100, 1450, 2600, 2596],
+      { centerCols: [2], fontSizeHalfPt: 18 },
+    ),
+  );
+
+  bodyParts.push(
+    wParagraph(`II. Learners Requiring Targeted Remediation (< 75% Score) — Total: ${atRiskLearners.length}`, {
+      bold: true,
+      sizeHalfPt: 22,
+      color: '1E293B',
+      spaceAfter: 80,
+    }),
+  );
+
+  const riskRows =
+    atRiskLearners.length > 0
+      ? atRiskLearners.map((s, idx) => [
+          String(idx + 1),
+          s.fullName,
+          s.section,
+          `${s.score}/${s.total} (${s.percentage.toFixed(1)}%)`,
+          s.missedItems.slice(0, 12).map((n) => `Q${n}`).join(', ') +
+            (s.missedItems.length > 12 ? ` (+${s.missedItems.length - 12} more)` : ''),
+        ])
+      : [['—', 'No learners below 75%', '—', '—', 'All learners met passing mastery.']];
+
+  bodyParts.push(
+    wTable(
+      ['#', 'Learner Name', 'Section', 'Score (%)', 'Missed Items to Review'],
+      riskRows,
+      [550, 2600, 1700, 1500, 3396],
+      { centerCols: [0, 3], fontSizeHalfPt: 18 },
+    ),
+  );
+
+  if (teacherName) {
+    bodyParts.push(
+      wParagraph(`Prepared by: ${teacherName}`, {
+        bold: true,
+        sizeHalfPt: 20,
+        spaceAfter: 40,
+      }),
+    );
+  }
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">

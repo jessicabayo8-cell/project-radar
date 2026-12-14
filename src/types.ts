@@ -21,6 +21,23 @@ export function getAnswerOptions(includeOptionE?: boolean): readonly AnswerOptio
 }
 
 export type QuestionCount = 20 | 25 | 50 | 60;
+
+export type AssessmentType =
+  | 'quiz'
+  | 'pre_test'
+  | 'post_test'
+  | 'long_quiz'
+  | 'summative_test'
+  | 'term_exam';
+
+export const ASSESSMENT_TYPE_LABELS: Record<AssessmentType, string> = {
+  pre_test: 'Pre-Test',
+  post_test: 'Post-Test',
+  long_quiz: 'Long Quiz',
+  summative_test: 'Summative Test',
+  term_exam: 'Term Exam',
+  quiz: 'Quiz',
+};
 export const QUESTION_COUNT_OPTIONS: readonly QuestionCount[] = [20, 25, 50, 60] as const;
 
 export type AnswerKey = Record<number, AnswerOption | null>;
@@ -183,6 +200,8 @@ export interface Quiz {
   name: string;
   questionCount: QuestionCount;
   includeOptionE?: boolean;
+  assessmentType?: AssessmentType;
+  pairedPreTestId?: string;
   subject?: string;
   sections?: TestSection[];
   department?: string;

@@ -1,7 +1,7 @@
 import { BookOpen, Calendar, FileText, Plus, Search, Users, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { DEPARTMENT_OPTIONS, GRADE_LEVEL_OPTIONS } from '../config/accounts';
-import { Quiz, QuestionCount, SavedScanResult } from '../types';
+import { ASSESSMENT_TYPE_LABELS, AssessmentType, Quiz, QuestionCount, SavedScanResult } from '../types';
 import { PublicUser } from './LoginPage';
 
 interface QuizListProps {
@@ -45,6 +45,7 @@ export function QuizList({
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'date' | 'name' | 'papers'>('date');
   const [sectionFilter, setSectionFilter] = useState<string>('ALL');
+  const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [assignModalQuiz, setAssignModalQuiz] = useState<Quiz | null>(null);
   const [draftSections, setDraftSections] = useState<string[]>([]);
   const [assignSearch, setAssignSearch] = useState('');
@@ -82,6 +83,7 @@ export function QuizList({
     const q = search.trim().toLowerCase();
     let list = quizzes.filter((quiz) => {
       if (q && !quiz.name.toLowerCase().includes(q)) return false;
+      if (typeFilter !== 'ALL' && (quiz.assessmentType ?? 'quiz') !== typeFilter) return false;
       if (sectionFilter !== 'ALL') {
         const assigned = quiz.assignedClasses ?? [];
         const scannedSecs = results
@@ -103,7 +105,7 @@ export function QuizList({
     });
 
     return list;
-  }, [quizzes, results, search, sortBy, sectionFilter]);
+  }, [quizzes, results, search, sortBy, sectionFilter, typeFilter]);
 
   return (
     <section>
@@ -134,6 +136,22 @@ export function QuizList({
             <option value="date">Date</option>
             <option value="name">Name</option>
             <option value="papers">Papers</option>
+          </select>
+        </div>
+        <div className="quiz-sort-wrap">
+          <label className="quiz-sort-label">Type</label>
+          <select
+            className="input quiz-sort-select"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+          >
+            <option value="ALL">All Types</option>
+            <option value="pre_test">Pre-Test</option>
+            <option value="post_test">Post-Test</option>
+            <option value="long_quiz">Long Quiz</option>
+            <option value="summative_test">Summative Test</option>
+            <option value="term_exam">Term Exam</option>
+            <option value="quiz">Quiz</option>
           </select>
         </div>
         {filterSections.length > 0 && (
@@ -247,13 +265,43 @@ export function QuizList({
                         </div>
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          className="web-table-link-btn"
-                          onClick={() => onSelectQuiz(quiz)}
-                        >
-                          {quiz.name}
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="web-table-link-btn"
+                            onClick={() => onSelectQuiz(quiz)}
+                          >
+                            {quiz.name}
+                          </button>
+                          {quiz.assessmentType && quiz.assessmentType !== 'quiz' && (
+                            <span
+                              className="badge"
+                              style={{
+                                background:
+                                  quiz.assessmentType === 'pre_test'
+                                    ? '#eff6ff'
+                                    : quiz.assessmentType === 'post_test'
+                                      ? '#ecfdf5'
+                                      : quiz.assessmentType === 'term_exam'
+                                        ? '#faf5ff'
+                                        : '#fefce8',
+                                color:
+                                  quiz.assessmentType === 'pre_test'
+                                    ? '#1d4ed8'
+                                    : quiz.assessmentType === 'post_test'
+                                      ? '#047857'
+                                      : quiz.assessmentType === 'term_exam'
+                                        ? '#7e22ce'
+                                        : '#a16207',
+                                border: '1px solid currentColor',
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                              }}
+                            >
+                              {ASSESSMENT_TYPE_LABELS[quiz.assessmentType]}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>{formatDate(quiz.createdAt)}</td>
                       <td>{quiz.questionCount}</td>
@@ -280,7 +328,22 @@ export function QuizList({
                   onClick={() => onSelectQuiz(quiz)}
                 >
                   <div className="quiz-card-main">
-                    <div className="quiz-card-name">{quiz.name}</div>
+                    <div className="quiz-card-name" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <span>{quiz.name}</span>
+                      {quiz.assessmentType && quiz.assessmentType !== 'quiz' && (
+                        <span
+                          className="badge"
+                          style={{
+                            background: quiz.assessmentType === 'post_test' ? '#ecfdf5' : '#eff6ff',
+                            color: quiz.assessmentType === 'post_test' ? '#047857' : '#1d4ed8',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {ASSESSMENT_TYPE_LABELS[quiz.assessmentType]}
+                        </span>
+                      )}
+                    </div>
                     <div className="quiz-card-meta">
                       {(quiz.department || quiz.gradeLevel) && (
                         <span className="badge badge-neutral" style={{ marginRight: 6 }}>
@@ -460,6 +523,7 @@ export function QuizList({
 interface NewQuizModalProps {
   currentUser: PublicUser;
   availableSections?: string[];
+  preTestOptions?: Quiz[];
   onClose: () => void;
   onCreate: (
     name: string,
@@ -468,6 +532,8 @@ interface NewQuizModalProps {
     department: string,
     gradeLevel: string,
     assignedClasses?: string[],
+    assessmentType?: AssessmentType,
+    pairedPreTestId?: string,
   ) => void;
 }
 
@@ -476,12 +542,15 @@ const QC_OPTIONS: QuestionCount[] = [20, 25, 50, 60];
 export function NewQuizModal({
   currentUser,
   availableSections = [],
+  preTestOptions = [],
   onClose,
   onCreate,
 }: NewQuizModalProps) {
   const [name, setName] = useState('');
   const [qCount, setQCount] = useState<QuestionCount>(25);
   const [includeOptionE, setIncludeOptionE] = useState(false);
+  const [assessmentType, setAssessmentType] = useState<AssessmentType>('quiz');
+  const [pairedPreTestId, setPairedPreTestId] = useState<string>('');
   const [department, setDepartment] = useState<string>(
     currentUser.department || DEPARTMENT_OPTIONS[0],
   );
@@ -510,6 +579,8 @@ export function NewQuizModal({
       department,
       gradeLevel,
       assignedClasses.length > 0 ? assignedClasses : undefined,
+      assessmentType,
+      assessmentType === 'post_test' && pairedPreTestId ? pairedPreTestId : undefined,
     );
   };
 
@@ -535,6 +606,42 @@ export function NewQuizModal({
           />
           {error && <span style={{ color: 'var(--red-text)', fontSize: '0.8rem' }}>{error}</span>}
         </div>
+
+        <div className="field">
+          <label htmlFor="new-quiz-type">Assessment Type</label>
+          <select
+            id="new-quiz-type"
+            className="input"
+            value={assessmentType}
+            onChange={(e) => setAssessmentType(e.target.value as AssessmentType)}
+          >
+            <option value="quiz">Regular Quiz</option>
+            <option value="pre_test">Pre-Test (Diagnostic)</option>
+            <option value="post_test">Post-Test (Mastery / Gain)</option>
+            <option value="long_quiz">Long Quiz</option>
+            <option value="summative_test">Summative Test</option>
+            <option value="term_exam">Term / Quarterly Exam</option>
+          </select>
+        </div>
+
+        {assessmentType === 'post_test' && preTestOptions.length > 0 && (
+          <div className="field">
+            <label htmlFor="new-quiz-pretest">Pair with Pre-Test (for Yield Gain)</label>
+            <select
+              id="new-quiz-pretest"
+              className="input"
+              value={pairedPreTestId}
+              onChange={(e) => setPairedPreTestId(e.target.value)}
+            >
+              <option value="">— Select Pre-Test (Optional) —</option>
+              {preTestOptions.map((pt) => (
+                <option key={pt.id} value={pt.id}>
+                  {pt.name} ({pt.questionCount} items)
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className="field">
           <label>Number of Questions</label>

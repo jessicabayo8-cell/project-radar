@@ -30,11 +30,14 @@ import { ResultsTable } from './ResultsTable';
 import { ScanAndGrade } from './ScanAndGrade';
 import { StudentOnlineLinksModal } from './StudentOnlineLinksModal';
 import { SubjectGradeSummaryCard } from './SubjectGradeSummaryCard';
+import { YieldAnalysisPanel } from './YieldAnalysisPanel';
 
 type QuizView = 'menu' | 'edit-key' | 'scan' | 'review' | 'analysis' | 'upload-scan';
 
 interface QuizMenuProps {
   quiz: Quiz;
+  allQuizzes?: Quiz[];
+  allResults?: SavedScanResult[];
   teacherId?: string;
   isAdmin?: boolean;
   defaultDepartment?: string;
@@ -77,6 +80,8 @@ function getQuizClasses(quiz: Quiz, results: SavedScanResult[]): string[] {
 
 export function QuizMenu({
   quiz,
+  allQuizzes = [],
+  allResults = [],
   teacherId,
   isAdmin = false,
   defaultDepartment,
@@ -463,6 +468,17 @@ export function QuizMenu({
           quizName={quiz.name}
           answerKey={quiz.answerKey}
           quizCreated={quiz.createdAt}
+        />
+
+        <YieldAnalysisPanel
+          quiz={quiz}
+          quizResults={filteredResults}
+          sectionName={iaReport.sectionName}
+          mps={iaReport.mps}
+          allQuizzes={allQuizzes}
+          allResults={allResults}
+          schoolName={defaultSchoolName}
+          teacherName={defaultTeacherName}
         />
 
         <div style={{ marginTop: '1rem' }}>

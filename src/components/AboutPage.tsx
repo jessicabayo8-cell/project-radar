@@ -23,16 +23,19 @@ export function AboutPage() {
         <div className="about-hero-content">
           <span className="about-hero-badge">
             <ScanLine size={15} />
-            About KeyPop
+            Project KEYPOP
           </span>
           <h1 className="about-hero-title">
-            Innovation in the Classroom —{' '}
-            <span className="about-hero-highlight">Para sa Bata, Para sa Paaralan.</span>
+            Project KEYPOP —{' '}
+            <span className="about-hero-highlight">
+              Knowledge Evaluation and Yield Profiling for Optimized Pedagogy.
+            </span>
           </h1>
           <p className="about-hero-subtitle">
-            KeyPop was born from a simple vision: to give teachers back their time through
-            accessible technology, so every learner receives faster feedback, fairer grading,
-            and more meaningful guidance.
+            <strong>Knowledge Evaluation:</strong> Fast OMR answer sheet scanning, online quizzing, and automated checking.{' '}
+            <strong>Yield Profiling:</strong> Instant MPS, Least Mastered Skills (LMS), Pre/Post-Test gain, and item-level distractor patterns.{' '}
+            <strong>Optimized Pedagogy:</strong> Root-cause error diagnosis paired with actionable remediation strategies —{' '}
+            <em>Para sa Bata, Para sa Paaralan.</em>
           </p>
         </div>
       </div>
