@@ -1,11 +1,15 @@
-import { useMemo, useState } from 'react';
+import { ChangeEvent, useMemo, useRef, useState } from 'react';
 import {
+  Award,
+  BarChart3,
   Download,
   FileSpreadsheet,
   FileText,
   FolderDown,
   HardDriveDownload,
+  Image as ImageIcon,
   Printer,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
@@ -18,8 +22,24 @@ import {
   SheetMetadata,
   StudentRecord,
 } from '../types';
-import { buildSectionScoresDocxBlob, SectionScoreDocxRow } from '../utils/docxExport';
+import {
+  buildRemediationPlanDocxBlob,
+  buildResearchChapter4DocxBlob,
+  buildSectionScoresDocxBlob,
+  buildSubjectDataStatisticsDocxBlob,
+  DocxImageAsset,
+  SectionScoreDocxRow,
+} from '../utils/docxExport';
 import { exportLocalSheetsToFolder } from '../utils/localSheetDb';
+import {
+  computeAtRiskWatchlist,
+  computeCompetencyHeatmap,
+  computeDistractorAnalysis,
+  computeKR20Reliability,
+  computePairedResearchStats,
+  computePrePostGain,
+  computeProficiencyDistribution,
+} from '../utils/yieldAnalytics';
 import { exportZipGradeCsv } from '../utils/zipgradeExport';
 
 interface DownloadsHubModalProps {
@@ -84,6 +104,68 @@ export function DownloadsHubModal({
 }: DownloadsHubModalProps) {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const headerKey = `keypop.docxHeaderFooter.${userId || 'default'}`;
+  const hdrInputRef = useRef<HTMLInputElement | null>(null);
+  const ftrInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [localHf, setLocalHf] = useState<{
+    headerImage?: DocxImageAsset | null;
+    footerImage?: DocxImageAsset | null;
+  }>(() => {
+    try {
+      const raw = localStorage.getItem(headerKey);
+      return raw ? (JSON.parse(raw) as { headerImage?: DocxImageAsset | null; footerImage?: DocxImageAsset | null }) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const saveLocalHeaderFooterImages = (
+    nextHeader: DocxImageAsset | null,
+    nextFooter: DocxImageAsset | null,
+  ) => {
+    setLocalHf({ headerImage: nextHeader, footerImage: nextFooter });
+    try {
+      const raw = localStorage.getItem(headerKey);
+      const prev = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      localStorage.setItem(
+        headerKey,
+        JSON.stringify({ ...prev, headerImage: nextHeader, footerImage: nextFooter }),
+      );
+    } catch {
+      // ignore localStorage quota error
+    }
+  };
+
+  const handleLocalImageUpload = (
+    e: ChangeEvent<HTMLInputElement>,
+    kind: 'header' | 'footer',
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result ?? '');
+      const img = new Image();
+      img.onload = () => {
+        const asset: DocxImageAsset = {
+          dataUrl,
+          width: img.naturalWidth || 900,
+          height: img.naturalHeight || 160,
+        };
+        if (kind === 'header') {
+          saveLocalHeaderFooterImages(asset, localHf.footerImage ?? null);
+          setStatusMsg('Header image saved locally on this device (not uploaded to cloud DB).');
+        } else {
+          saveLocalHeaderFooterImages(localHf.headerImage ?? null, asset);
+          setStatusMsg('Footer image saved locally on this device (not uploaded to cloud DB).');
+        }
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
 
   const quizOptions = useMemo(() => {
     const list: Quiz[] = [...quizzes];
@@ -226,6 +308,159 @@ export function DownloadsHubModal({
     setStatusMsg(`Downloaded Scores A4 DOCX for ${selectedQuiz.name} (${sectionLabel}).`);
   };
 
+  const handleDownloadRemediationPlanDocx = () => {
+    if (!selectedQuiz) return;
+    if (filteredQuizResults.length === 0) {
+      setStatusMsg('No graded papers found for the selected Exam & Section.');
+      return;
+    }
+    const distractorRows = computeDistractorAnalysis(
+      filteredQuizResults,
+      selectedQuiz.questionCount,
+      selectedQuiz.answerKey,
+      Boolean(selectedQuiz.includeOptionE),
+      selectedQuiz.itemCompetencies,
+    );
+    const heatmapRows = computeCompetencyHeatmap(distractorRows);
+    const atRiskLearners = computeAtRiskWatchlist(filteredQuizResults, 75);
+    const mps =
+      filteredQuizResults.reduce((acc, r) => acc + r.percentage, 0) /
+      Math.max(1, filteredQuizResults.length);
+    const blob = buildRemediationPlanDocxBlob({
+      quizName: selectedQuiz.name,
+      assessmentLabel: selectedQuiz.assessmentType || 'Assessment',
+      sectionName: selectedSection === 'ALL' ? 'All Sections' : selectedSection,
+      schoolName,
+      teacherName,
+      mps,
+      studentCount: filteredQuizResults.length,
+      heatmapRows,
+      atRiskLearners,
+    });
+    const safeQuiz = selectedQuiz.name.replace(/[^a-z0-9._-]+/gi, '_');
+    triggerBlobDownload(blob, `${safeQuiz}_KEYPOP_Remediation_Plan.docx`);
+    setStatusMsg(`Downloaded Remediation Plan A4 DOCX for ${selectedQuiz.name}.`);
+  };
+
+  const handleDownloadResearchChapter4Docx = () => {
+    if (!selectedQuiz) return;
+    if (filteredQuizResults.length === 0) {
+      setStatusMsg('No graded papers found for the selected Exam & Section.');
+      return;
+    }
+    const mps =
+      filteredQuizResults.reduce((acc, r) => acc + r.percentage, 0) /
+      Math.max(1, filteredQuizResults.length);
+    const kr20 = computeKR20Reliability(
+      filteredQuizResults,
+      selectedQuiz.questionCount,
+      selectedQuiz.answerKey,
+    );
+    const proficiency = computeProficiencyDistribution(filteredQuizResults);
+    const preQuiz = selectedQuiz.pairedPreTestId
+      ? quizzes.find((q) => q.id === selectedQuiz.pairedPreTestId)
+      : quizzes.find(
+          (q) =>
+            q.id !== selectedQuiz.id &&
+            (q.assessmentType === 'pre_test' || /pre[- ]?test/i.test(q.name)),
+        );
+    const prePost =
+      preQuiz && (selectedQuiz.assessmentType === 'post_test' || /post[- ]?test/i.test(selectedQuiz.name))
+        ? computePrePostGain(
+            preQuiz.name,
+            selectedQuiz.name,
+            results.filter((r) => r.testTitle === preQuiz.name),
+            filteredQuizResults,
+          )
+        : null;
+    const pairedStats = computePairedResearchStats(prePost);
+    const blob = buildResearchChapter4DocxBlob({
+      quizName: selectedQuiz.name,
+      sectionName: selectedSection === 'ALL' ? 'All Sections' : selectedSection,
+      schoolName,
+      teacherName,
+      mps,
+      studentCount: filteredQuizResults.length,
+      kr20,
+      proficiency,
+      pairedStats,
+      preQuizName: preQuiz?.name,
+    });
+    const safeQuiz = selectedQuiz.name.replace(/[^a-z0-9._-]+/gi, '_');
+    triggerBlobDownload(blob, `${safeQuiz}_KEYPOP_Research_Chapter4.docx`);
+    setStatusMsg(`Downloaded Division Research Chapter IV DOCX for ${selectedQuiz.name}.`);
+  };
+
+  const handleDownloadDataStatsDocx = () => {
+    if (!selectedQuiz) return;
+    if (filteredQuizResults.length === 0) {
+      setStatusMsg('No graded papers found for the selected Exam & Section.');
+      return;
+    }
+    const calcGroup = (arr: SavedScanResult[]) => {
+      const n = arr.length;
+      if (n === 0) return { examinees: 0, meanScore: 0, mps: 0, stdDevScore: 0 };
+      const meanScore = arr.reduce((a, r) => a + r.score, 0) / n;
+      const mps = arr.reduce((a, r) => a + r.percentage, 0) / n;
+      const variance =
+        n > 1 ? arr.reduce((a, r) => a + (r.score - meanScore) ** 2, 0) / n : 0;
+      return { examinees: n, meanScore, mps, stdDevScore: Math.sqrt(variance) };
+    };
+    const byGrade = new Map<string, SavedScanResult[]>();
+    const bySec = new Map<string, { gradeLevel: string; section: string; items: SavedScanResult[] }>();
+    for (const r of filteredQuizResults) {
+      const g = r.gradeLevel || selectedQuiz.gradeLevel || 'Unassigned';
+      const sec = r.quizClass || r.section || 'Unassigned';
+      byGrade.set(g, [...(byGrade.get(g) ?? []), r]);
+      const k = `${g}::${sec}`;
+      const entry = bySec.get(k) ?? { gradeLevel: g, section: sec, items: [] };
+      entry.items.push(r);
+      bySec.set(k, entry);
+    }
+    const overallStat = calcGroup(filteredQuizResults);
+    const gradeStats = Array.from(byGrade.entries()).map(([gl, arr]) => ({
+      gradeLevel: gl,
+      ...calcGroup(arr),
+      rank: null as number | null,
+      deviationFromOverallMean: null as number | null,
+    }));
+    const sortedGrades = [...gradeStats].sort((a, b) => b.mps - a.mps);
+    sortedGrades.forEach((g, idx) => {
+      g.rank = idx + 1;
+      g.deviationFromOverallMean = g.meanScore - overallStat.meanScore;
+    });
+    const secRows = Array.from(bySec.values())
+      .map((entry) => ({
+        gradeLevel: entry.gradeLevel,
+        section: entry.section,
+        ...calcGroup(entry.items),
+        rankGradewide: null as number | null,
+        rankSchoolwide: null as number | null,
+      }))
+      .sort((a, b) => b.mps - a.mps);
+    secRows.forEach((s, idx) => {
+      s.rankSchoolwide = idx + 1;
+      s.rankGradewide =
+        secRows.filter((x) => x.gradeLevel === s.gradeLevel && x.mps > s.mps).length + 1;
+    });
+
+    const blob = buildSubjectDataStatisticsDocxBlob({
+      subject: selectedQuiz.subject || selectedQuiz.department || department || 'General',
+      schoolName,
+      grades: gradeStats,
+      overall: {
+        gradeLevel: 'Overall',
+        ...overallStat,
+        rank: null,
+        deviationFromOverallMean: null,
+      },
+      sectionRows: secRows,
+    });
+    const safeQuiz = selectedQuiz.name.replace(/[^a-z0-9._-]+/gi, '_');
+    triggerBlobDownload(blob, `${safeQuiz}_Data_and_Statistics_A4.docx`);
+    setStatusMsg(`Downloaded Data & Statistics A4 DOCX for ${selectedQuiz.name}.`);
+  };
+
   const handleDownloadCsv = (format: 'full' | 'standard') => {
     if (!selectedQuiz) return;
     if (filteredQuizResults.length === 0) {
@@ -340,11 +575,11 @@ export function DownloadsHubModal({
       <div
         className="card"
         style={{
-          maxWidth: 'min(980px, 95vw)',
-          width: '95%',
-          maxHeight: '88vh',
+          maxWidth: 'min(1120px, 96vw)',
+          width: '96%',
+          maxHeight: '90vh',
           overflowY: 'auto',
-          padding: '1.25rem 1.35rem',
+          padding: '1.45rem 1.65rem',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -441,20 +676,26 @@ export function DownloadsHubModal({
           </div>
         )}
 
-        {/* 4 Organized Download Categories */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        {/* Organized Download Categories (2-Column Responsive Grid on Laptop/Website) */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+            gap: '0.95rem',
+          }}
+        >
           {/* 1. Printable A4 DOCX Reports */}
-          <div style={{ border: '1px solid #e2e8f0', borderRadius: 12, padding: '0.9rem' }}>
+          <div style={{ border: '1px solid #bfdbfe', background: '#f8fafc', borderRadius: 12, padding: '1rem', gridColumn: '1 / -1' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem' }}>
-              <FileText size={17} style={{ color: '#1d4ed8' }} />
-              <strong style={{ fontSize: '0.95rem', color: '#0f172a' }}>
-                1. Printable Reports (A4 DOCX)
+              <FileText size={18} style={{ color: '#1d4ed8' }} />
+              <strong style={{ fontSize: '0.98rem', color: '#0f172a' }}>
+                1. All Printable Reports (A4 DOCX)
               </strong>
             </div>
-            <p style={{ margin: '0 0 0.7rem', fontSize: '0.8rem', color: '#64748b' }}>
-              Ready-to-print A4 Word files for {selectedQuiz?.name} ({selectedSection === 'ALL' ? 'All Sections' : selectedSection}).
+            <p style={{ margin: '0 0 0.75rem', fontSize: '0.82rem', color: '#475569' }}>
+              Every A4 Word report for <strong>{selectedQuiz?.name}</strong> ({selectedSection === 'ALL' ? 'All Sections' : selectedSection}) — ready to print or submit.
             </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -474,6 +715,30 @@ export function DownloadsHubModal({
               >
                 <FileText size={14} />
                 <span>MPS, Item Analysis &amp; SMART LMS (DOCX)</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleDownloadDataStatsDocx}
+              >
+                <BarChart3 size={14} />
+                <span>Data &amp; Statistics Rankings (A4 DOCX)</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleDownloadRemediationPlanDocx}
+              >
+                <FileText size={14} />
+                <span>Remediation Plan (A4 DOCX)</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleDownloadResearchChapter4Docx}
+              >
+                <Award size={14} />
+                <span>Division Research Chapter IV (A4 DOCX)</span>
               </button>
             </div>
           </div>
@@ -582,6 +847,63 @@ export function DownloadsHubModal({
                 <HardDriveDownload size={14} />
                 <span>Full Workspace Backup (.json)</span>
               </button>
+            </div>
+          </div>
+          {/* 5. Website Only: Local Header & Footer Images for A4 DOCX */}
+          <div className="web-only-section" style={{ border: '1px solid #bbf7d0', background: '#f0fdf4', borderRadius: 12, padding: '1rem', gridColumn: '1 / -1' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem' }}>
+              <ImageIcon size={18} style={{ color: '#15803d' }} />
+              <strong style={{ fontSize: '0.96rem', color: '#14532d' }}>
+                5. School Header &amp; Footer Images (Website Only &bull; Local Device Storage)
+              </strong>
+            </div>
+            <p style={{ margin: '0 0 0.7rem', fontSize: '0.8rem', color: '#166534' }}>
+              Upload your DepEd / School Header and Footer banner images here. Images are saved <strong>strictly locally on this computer</strong> so they never fill up the cloud database.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.75rem' }}>
+              <div style={{ background: '#ffffff', border: '1px dashed #86efac', borderRadius: 10, padding: '0.7rem' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.4rem' }}>Header Banner (.png / .jpg)</div>
+                {localHf.headerImage ? (
+                  <div>
+                    <img src={localHf.headerImage.dataUrl} alt="Header Preview" style={{ width: '100%', maxHeight: 62, objectFit: 'contain', marginBottom: '0.4rem' }} />
+                    <div style={{ display: 'flex', gap: '0.4rem' }}>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => hdrInputRef.current?.click()}>Change</button>
+                      <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => saveLocalHeaderFooterImages(null, localHf.footerImage ?? null)}>
+                        <Trash2 size={13} />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => hdrInputRef.current?.click()}>
+                    <ImageIcon size={14} />
+                    <span>Upload Header Image</span>
+                  </button>
+                )}
+                <input ref={hdrInputRef} type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" style={{ display: 'none' }} onChange={(e) => handleLocalImageUpload(e, 'header')} />
+              </div>
+
+              <div style={{ background: '#ffffff', border: '1px dashed #86efac', borderRadius: 10, padding: '0.7rem' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.4rem' }}>Footer Banner (.png / .jpg)</div>
+                {localHf.footerImage ? (
+                  <div>
+                    <img src={localHf.footerImage.dataUrl} alt="Footer Preview" style={{ width: '100%', maxHeight: 62, objectFit: 'contain', marginBottom: '0.4rem' }} />
+                    <div style={{ display: 'flex', gap: '0.4rem' }}>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => ftrInputRef.current?.click()}>Change</button>
+                      <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => saveLocalHeaderFooterImages(localHf.headerImage ?? null, null)}>
+                        <Trash2 size={13} />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => ftrInputRef.current?.click()}>
+                    <ImageIcon size={14} />
+                    <span>Upload Footer Image</span>
+                  </button>
+                )}
+                <input ref={ftrInputRef} type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" style={{ display: 'none' }} onChange={(e) => handleLocalImageUpload(e, 'footer')} />
+              </div>
             </div>
           </div>
         </div>

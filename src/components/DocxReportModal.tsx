@@ -591,13 +591,17 @@ export function DocxReportModal({
           )}
         </div>
 
-        {/* Custom Header & Footer Images + Text for A4 DOCX */}
+        {/* Custom Header & Footer Images (Website Only, Local-Only) + Text for A4 DOCX */}
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.85rem', marginBottom: '0.9rem' }}>
           <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.6rem' }}>
             Document Header &amp; Footer (A4 Size)
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem', marginBottom: '0.75rem' }}>
+          <div className="web-only-section">
+            <div style={{ fontSize: '0.74rem', color: '#15803d', fontWeight: 700, marginBottom: '0.45rem' }}>
+              Website Only &bull; Saved locally on this laptop/PC only (never uploaded to the cloud database)
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem', marginBottom: '0.75rem' }}>
             <div style={{ border: '1px dashed var(--border-strong)', borderRadius: 10, padding: '0.65rem', background: 'var(--bg-subtle)' }}>
               <div style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.4rem' }}>
                 Header Image (.png / .jpg / .jpeg)
@@ -683,6 +687,7 @@ export function DocxReportModal({
                 onChange={(e) => void handleImageUpload(e, 'footer')}
               />
             </div>
+          </div>
           </div>
 
           <div className="field">
