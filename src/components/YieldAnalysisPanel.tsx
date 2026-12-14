@@ -44,16 +44,17 @@ export function YieldAnalysisPanel({
   schoolName,
   teacherName,
 }: YieldAnalysisPanelProps) {
+  const isPostTest =
+    quiz.assessmentType === 'post_test' || /post[- ]?test/i.test(quiz.name);
+
   const baselineChoices = useMemo(
     () =>
       allQuizzes.filter(
         (q) =>
           q.id !== quiz.id &&
-          (q.assessmentType === 'pre_test' ||
-            /pre[- ]?test/i.test(q.name) ||
-            q.department === quiz.department),
+          (q.assessmentType === 'pre_test' || /pre[- ]?test/i.test(q.name)),
       ),
-    [allQuizzes, quiz.id, quiz.department],
+    [allQuizzes, quiz.id],
   );
 
   const [selectedPreId, setSelectedPreId] = useState<string>(() => {
@@ -99,10 +100,10 @@ export function YieldAnalysisPanel({
   );
 
   const prePostSummary = useMemo(() => {
-    if (!preQuiz) return null;
+    if (!isPostTest || !preQuiz) return null;
     const preRes = allResults.filter((r) => r.testTitle === preQuiz.name);
     return computePrePostGain(preQuiz.name, quiz.name, preRes, quizResults);
-  }, [preQuiz, allResults, quiz.name, quizResults]);
+  }, [isPostTest, preQuiz, allResults, quiz.name, quizResults]);
 
   const proficiencyBuckets = useMemo(
     () => computeProficiencyDistribution(quizResults),
@@ -169,8 +170,8 @@ export function YieldAnalysisPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem' }}>
-      {/* ── MOBILE + WEBSITE: Pre-Test vs Post-Test Yield Gain Summary ── */}
-      {baselineChoices.length > 0 && (
+      {/* ── MOBILE + WEBSITE: Pre-Test vs Post-Test Yield Gain Summary (Post-Test ONLY) ── */}
+      {isPostTest && (
         <div className="card" style={{ padding: '1rem', borderColor: '#bbf7d0' }}>
           <div
             style={{
@@ -195,16 +196,18 @@ export function YieldAnalysisPanel({
               onChange={(e) => setSelectedPreId(e.target.value)}
               aria-label="Compare against Pre-Test"
             >
-              <option value="">— Select Baseline / Pre-Test —</option>
+              <option value="">
+                {baselineChoices.length > 0 ? '— Select Pre-Test —' : '— No Pre-Test Created Yet —'}
+              </option>
               {baselineChoices.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name} ({ASSESSMENT_TYPE_LABELS[b.assessmentType ?? 'quiz']})
+                  {b.name} ({ASSESSMENT_TYPE_LABELS[b.assessmentType ?? 'pre_test']})
                 </option>
               ))}
             </select>
           </div>
 
-          {prePostSummary ? (
+          {prePostSummary && prePostSummary.matchedCount > 0 ? (
             <div
               style={{
                 display: 'grid',
@@ -265,9 +268,16 @@ export function YieldAnalysisPanel({
                 </div>
               </div>
             </div>
+          ) : prePostSummary && prePostSummary.matchedCount === 0 ? (
+            <p style={{ margin: 0, fontSize: '0.84rem', color: '#b45309', fontWeight: 600 }}>
+              No matching students found between <strong>{prePostSummary.preQuizName}</strong> and{' '}
+              <strong>{prePostSummary.postQuizName}</strong> yet.
+            </p>
           ) : (
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              Select a Pre-Test above to compare student growth and MPS yield gain.
+              {baselineChoices.length > 0
+                ? 'Select a Pre-Test above to compare student growth and MPS yield gain.'
+                : 'Create a Pre-Test quiz first (administered at the start of the term) to compare Pre-Test vs. Post-Test yield gain.'}
             </p>
           )}
         </div>
@@ -680,7 +690,7 @@ export function YieldAnalysisPanel({
                     <div style={{ fontSize: '0.74rem', color: '#475569' }}>{pairedStats.effectLabel}</div>
                   </div>
                 </>
-              ) : (
+              ) : isPostTest ? (
                 <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: 10, padding: '0.7rem 0.85rem', gridColumn: 'span 2' }}>
                   <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#475569' }}>
                     Paired t-test, Cohen&apos;s d &amp; Hake&apos;s Gain
@@ -689,7 +699,7 @@ export function YieldAnalysisPanel({
                     Select a Pre-Test above with at least 2 matched learners to compute inferential statistics automatically.
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
 
             {pairedStats && (
