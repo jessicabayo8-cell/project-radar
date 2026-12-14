@@ -1,5 +1,11 @@
 import { SectionMpsLmsReport } from './mpsLmsReport';
-import { AtRiskLearner, CompetencyHeatmapRow } from './yieldAnalytics';
+import {
+  AtRiskLearner,
+  CompetencyHeatmapRow,
+  KR20Result,
+  PairedResearchStats,
+  ProficiencyBucket,
+} from './yieldAnalytics';
 
 export interface DocxImageAsset {
   dataUrl: string;
@@ -1352,6 +1358,155 @@ export function buildRemediationPlanDocxBlob(params: {
         spaceAfter: 40,
       }),
     );
+  }
+
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${bodyParts.join('\n    ')}
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="540" w:footer="540" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+  return buildDocxPackageBlob({ documentXml });
+}
+
+export function buildResearchChapter4DocxBlob(params: {
+  quizName: string;
+  sectionName: string;
+  schoolName?: string;
+  teacherName?: string;
+  mps: number;
+  studentCount: number;
+  kr20: KR20Result;
+  proficiency: ProficiencyBucket[];
+  pairedStats: PairedResearchStats | null;
+  preQuizName?: string;
+}): Blob {
+  const {
+    quizName,
+    sectionName,
+    schoolName,
+    teacherName,
+    mps,
+    studentCount,
+    kr20,
+    proficiency,
+    pairedStats,
+    preQuizName,
+  } = params;
+
+  const bodyParts: string[] = [];
+  bodyParts.push(
+    wParagraph('PROJECT KEYPOP — DIVISION RESEARCH STATISTICAL REPORT', {
+      bold: true,
+      align: 'center',
+      sizeHalfPt: 26,
+      color: '14532D',
+      spaceAfter: 60,
+    }),
+  );
+  bodyParts.push(
+    wParagraph('Knowledge Evaluation and Yield Profiling for Optimized Pedagogy (Chapter IV Statistical Summary)', {
+      italic: true,
+      align: 'center',
+      sizeHalfPt: 20,
+      color: '475569',
+      spaceAfter: 140,
+    }),
+  );
+  if (schoolName) {
+    bodyParts.push(wParagraph(`School: ${schoolName}`, { bold: true, sizeHalfPt: 21, spaceAfter: 40 }));
+  }
+  bodyParts.push(
+    wParagraph(`Assessment: ${quizName}   |   Section: ${sectionName}   |   N = ${studentCount}   |   MPS = ${mps.toFixed(2)}%`, {
+      bold: true,
+      sizeHalfPt: 20,
+      spaceAfter: 140,
+    }),
+  );
+
+  bodyParts.push(
+    wParagraph('I. Instrument Reliability (Kuder-Richardson Formula 20)', {
+      bold: true,
+      sizeHalfPt: 22,
+      color: '1E293B',
+      spaceAfter: 80,
+    }),
+  );
+  bodyParts.push(
+    wTable(
+      ['Items (k)', 'Examinees (N)', 'KR-20 Coefficient', 'Interpretation'],
+      [[String(kr20.itemCount), String(kr20.sampleSize), kr20.kr20 !== null ? kr20.kr20.toFixed(3) : '—', kr20.interpretation]],
+      [1500, 1500, 2200, 4546],
+      { centerCols: [0, 1, 2], fontSizeHalfPt: 19 },
+    ),
+  );
+
+  bodyParts.push(
+    wParagraph('II. DepEd K–12 Proficiency Level Distribution', {
+      bold: true,
+      sizeHalfPt: 22,
+      color: '1E293B',
+      spaceAfter: 80,
+    }),
+  );
+  bodyParts.push(
+    wTable(
+      ['Descriptor', 'Grading Scale', 'Frequency (f)', 'Percentage (%)'],
+      proficiency.map((b) => [b.label, b.range, String(b.count), `${b.percent.toFixed(1)}%`]),
+      [3500, 2100, 2000, 2146],
+      { centerCols: [1, 2, 3], fontSizeHalfPt: 19 },
+    ),
+  );
+
+  if (pairedStats) {
+    bodyParts.push(
+      wParagraph(`III. Pre-Test vs. Post-Test Statistical Significance (${preQuizName ?? 'Pre-Test'} → ${quizName})`, {
+        bold: true,
+        sizeHalfPt: 22,
+        color: '1E293B',
+        spaceAfter: 80,
+      }),
+    );
+    bodyParts.push(
+      wTable(
+        ['Metric', 'Value', 'Interpretation'],
+        [
+          ['Matched Learners (n)', String(pairedStats.n), 'Learners with both Pre-Test & Post-Test scores'],
+          ['Pre-Test Mean (%)', `${pairedStats.preMeanPct.toFixed(2)}%`, 'Baseline performance'],
+          ['Post-Test Mean (%)', `${pairedStats.postMeanPct.toFixed(2)}%`, 'Post-intervention performance'],
+          ['Mean Gain (Δ%)', `${pairedStats.meanDiffPct >= 0 ? '+' : ''}${pairedStats.meanDiffPct.toFixed(2)}% (SD = ${pairedStats.sdDiffPct.toFixed(2)})`, 'Average learner improvement'],
+          ["Hake's Normalized Gain (g)", pairedStats.hakesGain.toFixed(3), pairedStats.hakesLabel],
+          ['Paired Samples t-test', `t(${pairedStats.df}) = ${pairedStats.tStat.toFixed(3)}, ${pairedStats.pLabel}`, pairedStats.isSignificant ? 'Statistically Significant (p < 0.05)' : 'Not Significant (p ≥ 0.05)'],
+          ["Cohen's d Effect Size", pairedStats.cohensD.toFixed(3), pairedStats.effectLabel],
+        ],
+        [2700, 2800, 4246],
+        { centerCols: [1], fontSizeHalfPt: 18 },
+      ),
+    );
+    bodyParts.push(
+      wParagraph('APA-Style Narrative (Ready for Chapter IV):', {
+        bold: true,
+        sizeHalfPt: 20,
+        color: '14532D',
+        spaceAfter: 40,
+      }),
+    );
+    bodyParts.push(
+      wParagraph(pairedStats.apaSummary, {
+        sizeHalfPt: 20,
+        color: '0F172A',
+        spaceAfter: 140,
+      }),
+    );
+  }
+
+  if (teacherName) {
+    bodyParts.push(wParagraph(`Prepared by: ${teacherName}`, { bold: true, sizeHalfPt: 20, spaceAfter: 40 }));
   }
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

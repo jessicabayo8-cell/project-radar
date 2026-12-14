@@ -1,6 +1,8 @@
 import {
   AlertTriangle,
   ArrowUpRight,
+  Award,
+  BarChart3,
   ChevronDown,
   ChevronUp,
   FileText,
@@ -10,12 +12,15 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ASSESSMENT_TYPE_LABELS, Quiz, SavedScanResult } from '../types';
-import { buildRemediationPlanDocxBlob } from '../utils/docxExport';
+import { buildRemediationPlanDocxBlob, buildResearchChapter4DocxBlob } from '../utils/docxExport';
 import {
   computeAtRiskWatchlist,
   computeCompetencyHeatmap,
   computeDistractorAnalysis,
+  computeKR20Reliability,
+  computePairedResearchStats,
   computePrePostGain,
+  computeProficiencyDistribution,
 } from '../utils/yieldAnalytics';
 
 interface YieldAnalysisPanelProps {
@@ -98,6 +103,45 @@ export function YieldAnalysisPanel({
     const preRes = allResults.filter((r) => r.testTitle === preQuiz.name);
     return computePrePostGain(preQuiz.name, quiz.name, preRes, quizResults);
   }, [preQuiz, allResults, quiz.name, quizResults]);
+
+  const proficiencyBuckets = useMemo(
+    () => computeProficiencyDistribution(quizResults),
+    [quizResults],
+  );
+
+  const kr20 = useMemo(
+    () => computeKR20Reliability(quizResults, quiz.questionCount, quiz.answerKey),
+    [quizResults, quiz.questionCount, quiz.answerKey],
+  );
+
+  const pairedStats = useMemo(
+    () => computePairedResearchStats(prePostSummary),
+    [prePostSummary],
+  );
+
+  const handleDownloadResearchDocx = () => {
+    const blob = buildResearchChapter4DocxBlob({
+      quizName: quiz.name,
+      sectionName,
+      schoolName,
+      teacherName,
+      mps,
+      studentCount: quizResults.length,
+      kr20,
+      proficiency: proficiencyBuckets,
+      pairedStats,
+      preQuizName: preQuiz?.name,
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = quiz.name.replace(/[^a-zA-Z0-9._-]+/g, '_');
+    a.download = `${safeName}_KEYPOP_Research_Chapter4.docx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
 
   const handleDownloadRemediationPlan = () => {
     const assessmentLabel = ASSESSMENT_TYPE_LABELS[quiz.assessmentType ?? 'quiz'];
@@ -226,6 +270,55 @@ export function YieldAnalysisPanel({
               Select a Pre-Test above to compare student growth and MPS yield gain.
             </p>
           )}
+        </div>
+      )}
+
+      {/* ── MOBILE + WEBSITE: DepEd K-12 Proficiency Distribution & KR-20 Reliability ── */}
+      {quizResults.length > 0 && (
+        <div className="card" style={{ padding: '1rem' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+              marginBottom: '0.75rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <BarChart3 size={18} style={{ color: '#1d4ed8' }} />
+              <h2 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800 }}>
+                DepEd Proficiency Distribution
+              </h2>
+            </div>
+            <span className="badge badge-blue">
+              KR-20 Reliability: {kr20.kr20 !== null ? kr20.kr20.toFixed(3) : '—'}
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            {proficiencyBuckets.map((b) => (
+              <div key={b.label} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 190px) 1fr 78px', alignItems: 'center', gap: '0.55rem' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#1e293b' }}>
+                  {b.label} <span style={{ color: '#64748b', fontWeight: 500 }}>({b.range})</span>
+                </div>
+                <div style={{ height: 12, borderRadius: 999, background: '#f1f5f9', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      width: `${Math.max(b.count > 0 ? 4 : 0, b.percent)}%`,
+                      height: '100%',
+                      background: b.color,
+                      borderRadius: 999,
+                      transition: 'width 0.3s ease',
+                    }}
+                  />
+                </div>
+                <div className="mono-num" style={{ fontSize: '0.78rem', fontWeight: 700, textAlign: 'right', color: b.color }}>
+                  {b.count} ({b.percent.toFixed(0)}%)
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -511,6 +604,110 @@ export function YieldAnalysisPanel({
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+        {/* 4. Division Research Statistical Suite (Website Only) */}
+        {quizResults.length > 0 && (
+          <div className="card" style={{ padding: '1rem', borderColor: '#bfdbfe', background: 'linear-gradient(180deg, #f8fafc 0%, #ffffff 100%)' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.6rem',
+                marginBottom: '0.8rem',
+              }}
+            >
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Award size={18} style={{ color: '#1d4ed8' }} />
+                  <span>Division Research Statistical Suite (KR-20, Paired t-test, Cohen&apos;s d &amp; Hake&apos;s g)</span>
+                </h2>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Publication-grade reliability &amp; pre/post significance metrics ready for DepEd BERF / Action Research Chapter IV.
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={handleDownloadResearchDocx}
+              >
+                <FileText size={14} />
+                <span>Download Research Chapter IV Stats (DOCX)</span>
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                gap: '0.65rem',
+                marginBottom: pairedStats ? '0.85rem' : 0,
+              }}
+            >
+              <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 10, padding: '0.7rem 0.85rem' }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#1d4ed8' }}>TEST RELIABILITY (KR-20)</div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#1e3a8a' }}>
+                  {kr20.kr20 !== null ? kr20.kr20.toFixed(3) : '—'}
+                </div>
+                <div style={{ fontSize: '0.74rem', color: '#475569' }}>{kr20.interpretation}</div>
+              </div>
+
+              {pairedStats ? (
+                <>
+                  <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 10, padding: '0.7rem 0.85rem' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#047857' }}>HAKE&apos;S NORMALIZED GAIN (g)</div>
+                    <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#065f46' }}>
+                      {pairedStats.hakesGain.toFixed(3)}
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: '#475569' }}>{pairedStats.hakesLabel}</div>
+                  </div>
+                  <div style={{ background: '#faf5ff', border: '1px solid #e9d5ff', borderRadius: 10, padding: '0.7rem 0.85rem' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#7e22ce' }}>PAIRED SAMPLES t-TEST</div>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#581c87' }}>
+                      t({pairedStats.df}) = {pairedStats.tStat.toFixed(2)}
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: pairedStats.isSignificant ? '#15803d' : '#64748b', fontWeight: 700 }}>
+                      {pairedStats.pLabel} ({pairedStats.isSignificant ? 'Significant' : 'Not Sig.'})
+                    </div>
+                  </div>
+                  <div style={{ background: '#fefce8', border: '1px solid #fde047', borderRadius: 10, padding: '0.7rem 0.85rem' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#a16207' }}>COHEN&apos;S d EFFECT SIZE</div>
+                    <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#854d0e' }}>
+                      {pairedStats.cohensD.toFixed(3)}
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: '#475569' }}>{pairedStats.effectLabel}</div>
+                  </div>
+                </>
+              ) : (
+                <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: 10, padding: '0.7rem 0.85rem', gridColumn: 'span 2' }}>
+                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#475569' }}>
+                    Paired t-test, Cohen&apos;s d &amp; Hake&apos;s Gain
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 2 }}>
+                    Select a Pre-Test above with at least 2 matched learners to compute inferential statistics automatically.
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {pairedStats && (
+              <div
+                style={{
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 10,
+                  padding: '0.75rem 0.9rem',
+                  fontSize: '0.84rem',
+                  color: '#0f172a',
+                  lineHeight: 1.5,
+                }}
+              >
+                <strong style={{ color: '#14532d' }}>APA-Style Chapter IV Narrative:</strong>{' '}
+                {pairedStats.apaSummary}
+              </div>
+            )}
           </div>
         )}
       </div>
