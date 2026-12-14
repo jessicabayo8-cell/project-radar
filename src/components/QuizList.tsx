@@ -1,6 +1,6 @@
 import { BookOpen, Calendar, FileText, Plus, Search, Users, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { DEPARTMENT_OPTIONS, GRADE_LEVEL_OPTIONS } from '../config/accounts';
+import { DEPARTMENT_OPTIONS, GRADE_LEVEL_OPTIONS, isSuperAdminRole } from '../config/accounts';
 import { ASSESSMENT_TYPE_LABELS, AssessmentType, Quiz, QuestionCount, SavedScanResult } from '../types';
 import { PublicUser } from './LoginPage';
 
@@ -49,7 +49,7 @@ export function QuizList({
   const [assignModalQuiz, setAssignModalQuiz] = useState<Quiz | null>(null);
   const [draftSections, setDraftSections] = useState<string[]>([]);
   const [assignSearch, setAssignSearch] = useState('');
-  const isAdmin = currentUser.role === 'developer';
+  const isAdmin = isSuperAdminRole(currentUser.role);
 
   const openAssignModal = (quiz: Quiz) => {
     setAssignModalQuiz(quiz);
@@ -115,7 +115,9 @@ export function QuizList({
           <p className="section-desc">
             {isAdmin
               ? 'Admin view — showing quizzes across all departments and grade levels.'
-              : `Showing quizzes for ${currentUser.department || 'Unassigned'} • ${currentUser.gradeLevel || 'Unassigned'}.`}
+              : [currentUser.department, currentUser.gradeLevel].filter(Boolean).length > 0
+                ? `Showing quizzes for ${[currentUser.department, currentUser.gradeLevel].filter(Boolean).join(' • ')}.`
+                : 'Showing your quizzes and assigned sections.'}
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={onCreateQuiz}>
@@ -251,17 +253,22 @@ export function QuizList({
                           ) : (
                             <span style={{ color: 'var(--text-muted)' }}>All Sections</span>
                           )}
-                          {onUpdateQuiz && (
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              style={{ padding: '0.25rem 0.65rem', fontSize: '0.76rem' }}
-                              onClick={() => openAssignModal(quiz)}
-                            >
-                              <Users size={13} />
-                              <span>Assign Students</span>
-                            </button>
-                          )}
+                          {onUpdateQuiz && (() => {
+                            const hasAssigned = Boolean(
+                              quiz.assignedClasses && quiz.assignedClasses.length > 0,
+                            );
+                            return (
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${hasAssigned ? 'btn-secondary' : 'btn-primary'}`}
+                                style={{ padding: '0.25rem 0.65rem', fontSize: '0.76rem' }}
+                                onClick={() => openAssignModal(quiz)}
+                              >
+                                <Users size={13} />
+                                <span>{hasAssigned ? 'Edit Sections' : 'Assign Students'}</span>
+                              </button>
+                            );
+                          })()}
                         </div>
                       </td>
                       <td>
@@ -367,34 +374,40 @@ export function QuizList({
                       ) : (
                         <span className="quiz-card-classes quiz-card-no-classes">All Sections</span>
                       )}
-                      {onUpdateQuiz && (
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          className="badge"
-                          style={{
-                            marginLeft: 6,
-                            cursor: 'pointer',
-                            background: '#15803d',
-                            color: '#ffffff',
-                            fontWeight: 700,
-                            padding: '0.25rem 0.55rem',
-                          }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openAssignModal(quiz);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
+                      {onUpdateQuiz && (() => {
+                        const hasAssigned = Boolean(
+                          quiz.assignedClasses && quiz.assignedClasses.length > 0,
+                        );
+                        return (
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            className="badge"
+                            style={{
+                              marginLeft: 6,
+                              cursor: 'pointer',
+                              background: hasAssigned ? '#f1f5f9' : '#15803d',
+                              color: hasAssigned ? '#334155' : '#ffffff',
+                              border: hasAssigned ? '1px solid #cbd5e1' : 'none',
+                              fontWeight: 700,
+                              padding: '0.25rem 0.55rem',
+                            }}
+                            onClick={(e) => {
                               e.stopPropagation();
                               openAssignModal(quiz);
-                            }
-                          }}
-                        >
-                          <Users size={11} style={{ marginRight: 3 }} />
-                          Assign Students
-                        </span>
-                      )}
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.stopPropagation();
+                                openAssignModal(quiz);
+                              }
+                            }}
+                          >
+                            <Users size={11} style={{ marginRight: 3 }} />
+                            {hasAssigned ? 'Edit Sections' : 'Assign Students'}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
                   <div className="quiz-card-side">

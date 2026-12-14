@@ -44,6 +44,7 @@ interface HeaderNavProps {
   keyReadyCount: number;
   studentsCount: number;
   resultsCount: number;
+  quizzesCount?: number;
   currentUserId: string;
   currentUserReferralCode?: string;
   currentUserEmail: string;
@@ -62,6 +63,7 @@ export function HeaderNav({
   keyReadyCount,
   studentsCount,
   resultsCount,
+  quizzesCount,
   currentUserId,
   currentUserReferralCode,
   currentUserEmail,
@@ -312,7 +314,9 @@ export function HeaderNav({
               onClick={() => onSelectTab('quizzes')}
             >
               Quizzes
-              {resultsCount > 0 && <span className="web-nav-pill">{resultsCount}</span>}
+              {quizzesCount !== undefined && quizzesCount > 0 && (
+                <span className="web-nav-pill">{quizzesCount}</span>
+              )}
             </button>
             <button
               type="button"
@@ -490,7 +494,7 @@ export function HeaderNav({
                   </div>
                   <div className="kp-account-meta-row">
                     <span>Saved Records</span>
-                    <strong>{resultsCount} scans · {studentsCount} students</strong>
+                    <strong>{resultsCount} scanned papers · {studentsCount} students</strong>
                   </div>
                   <div className="kp-account-meta-row">
                     <span>Sync Status</span>

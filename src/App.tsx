@@ -1104,6 +1104,7 @@ export function App() {
         keyReadyCount={keyReadyCount}
         studentsCount={students.length}
         resultsCount={results.length}
+        quizzesCount={visibleQuizzes.length}
         currentUserId={currentUser.id}
         currentUserReferralCode={currentUser.referralCode}
         currentUserEmail={currentUser.email}
