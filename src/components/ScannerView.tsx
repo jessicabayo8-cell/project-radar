@@ -530,31 +530,55 @@ export const ScannerView: React.FC = () => {
               style={{
                 borderColor: activeCard.duplicate
                   ? 'var(--deped-gold)'
-                  : 'var(--deped-blue)',
+                  : activeCard.scanType === 'TIME IN'
+                    ? 'var(--success)'
+                    : 'var(--danger)',
               }}
             >
               <img
                 src={
                   activeCard.student.photoUrl ||
-                  `https://ui-avatars.com/api/?name=${encodeURIComponent(activeCard.student.name)}&size=512&background=0f2b5c&color=fff&bold=true`
+                  `/photos/${activeCard.student.lrn}.jpg`
                 }
                 alt={activeCard.student.name}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (img.dataset.fallbackApplied) return;
+                  img.dataset.fallbackApplied = '1';
+                  img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(activeCard.student.name)}&size=512&background=0f2b5c&color=fff&bold=true`;
+                }}
               />
+              <div className="tv-photo-ribbon">LPCAANHS &bull; S.Y. 2026–2027</div>
             </div>
 
-            <div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <span className={`pill ${activeCard.scanType === 'TIME IN' ? 'pill-green' : 'pill-red'}`} style={{ fontSize: '0.82rem', padding: '6px 14px' }}>
-                  {activeCard.scanType}
-                </span>
-                <span className={`pill ${activeCard.punctuality.isLate ? 'pill-red' : activeCard.punctuality.isEarly ? 'pill-gold' : 'pill-green'}`} style={{ fontSize: '0.82rem', padding: '6px 14px' }}>
-                  {activeCard.punctuality.text}
-                </span>
-                {activeCard.duplicate && <span className="pill pill-gold">ALREADY SCANNED</span>}
-                {activeCard.queuedOffline && <span className="pill pill-gold">SAVED OFFLINE</span>}
-              </div>
+            <div className="tv-info-col">
+              <div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <span className={`pill ${activeCard.scanType === 'TIME IN' ? 'pill-green' : 'pill-red'}`} style={{ fontSize: '0.86rem', padding: '6px 14px' }}>
+                    {activeCard.scanType}
+                  </span>
+                  <span className="pill pill-blue" style={{ fontSize: '0.82rem', padding: '6px 14px' }}>
+                    RADAR VERIFIED
+                  </span>
+                  {activeCard.duplicate && <span className="pill pill-gold">ALREADY SCANNED</span>}
+                  {activeCard.queuedOffline && <span className="pill pill-gold">SAVED OFFLINE</span>}
+                </div>
 
-              <h2 className="tv-student-name">{activeCard.student.name}</h2>
+                <h2 className="tv-student-name">
+                  {activeCard.student.name.includes(',') ? (
+                    <>
+                      <span className="tv-name-surname">
+                        {activeCard.student.name.split(',')[0].trim()},{' '}
+                      </span>
+                      <span className="tv-name-given">
+                        {activeCard.student.name.split(',').slice(1).join(',').trim()}
+                      </span>
+                    </>
+                  ) : (
+                    activeCard.student.name
+                  )}
+                </h2>
+              </div>
 
               <div className="tv-meta-grid">
                 <div className="tv-meta-tile">
@@ -562,25 +586,46 @@ export const ScannerView: React.FC = () => {
                   <div className="tv-meta-val mono">{maskLrn(activeCard.student.lrn)}</div>
                 </div>
                 <div className="tv-meta-tile">
-                  <div className="tv-meta-lbl">Grade & Section</div>
+                  <div className="tv-meta-lbl">Grade &amp; Section</div>
                   <div className="tv-meta-val">
                     {activeCard.student.grade ? `Grade ${activeCard.student.grade} - ${activeCard.student.section}` : 'LPCAANHS'}
                   </div>
                 </div>
                 <div className="tv-meta-tile">
-                  <div className="tv-meta-lbl">Exact Timestamp</div>
+                  <div className="tv-meta-lbl">Attendance Status</div>
+                  <div
+                    className="tv-meta-val"
+                    style={{
+                      color: activeCard.punctuality.isLate
+                        ? 'var(--danger)'
+                        : activeCard.punctuality.isEarly
+                          ? 'var(--deped-gold)'
+                          : 'var(--success)',
+                    }}
+                  >
+                    {activeCard.punctuality.text}
+                  </div>
+                </div>
+                <div className="tv-meta-tile">
+                  <div className="tv-meta-lbl">Guardian Notification</div>
+                  <div className="tv-meta-val" style={{ color: 'var(--sky-blue)' }}>
+                    {activeCard.queuedOffline ? 'QUEUED OFFLINE' : 'ADVISORY DISPATCHED'}
+                  </div>
+                </div>
+                <div className="tv-meta-tile">
+                  <div className="tv-meta-lbl">Exact Date &amp; Time</div>
                   <div className="tv-meta-val mono">{activeCard.timestamp}</div>
                 </div>
                 <div className="tv-meta-tile">
-                  <div className="tv-meta-lbl">3-Way Verification</div>
+                  <div className="tv-meta-lbl">Gate Verification</div>
                   <div className="tv-meta-val" style={{ color: 'var(--success)' }}>
-                    {activeCard.queuedOffline ? 'QUEUED LOCALLY' : 'RECORDED'}
+                    {activeCard.queuedOffline ? 'SAVED LOCALLY' : '● RECORDED'}
                   </div>
                 </div>
               </div>
 
               {activeCard.apiResult?.routing && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   <span className={`pill ${activeCard.apiResult.routing.gradeTerminal.ok ? 'pill-green' : 'pill-red'}`}>
                     <CheckCircle2 size={12} /> Grade {activeCard.apiResult.routing.gradeTerminal.grade || '?'} Terminal
                   </span>
