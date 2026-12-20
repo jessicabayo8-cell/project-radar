@@ -60,7 +60,6 @@ export const ScannerView: React.FC = () => {
     }
   });
 
-  const [manualLrn, setManualLrn] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
   const [queue, setQueue] = useState<QueuedScan[]>([]);
   const [flushing, setFlushing] = useState(false);
@@ -614,31 +613,8 @@ export const ScannerView: React.FC = () => {
               READY TO SCAN
             </h2>
             <p style={{ fontSize: 'clamp(0.9rem, 1.3vw, 1.25rem)', color: 'var(--text-muted)', fontWeight: 700 }}>
-              I-scan ang Student ID Barcode sa scanner o ilagay ang LRN sa ibaba
+              I-scan ang 2D Student ID Barcode sa Barcode Scanner
             </p>
-            <form
-              style={{ display: 'flex', flexWrap: 'wrap', gap: 8, width: '100%', maxWidth: 520, marginTop: 6 }}
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (manualLrn.trim()) {
-                  handleScan(manualLrn);
-                  setManualLrn('');
-                }
-              }}
-            >
-              <input
-                type="tel"
-                inputMode="numeric"
-                className="input mono"
-                style={{ flex: 1, minWidth: 190, textAlign: 'center', fontSize: '1.05rem', letterSpacing: 1.5 }}
-                placeholder="Enter 12-digit LRN..."
-                value={manualLrn}
-                onChange={(e) => setManualLrn(e.target.value)}
-              />
-              <button type="submit" className="btn btn-primary">
-                Scan LRN
-              </button>
-            </form>
           </div>
         )}
       </main>

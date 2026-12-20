@@ -150,36 +150,57 @@ export default async function handler(
     return;
   }
 
-  // Fetch roster from Master Hub
-  const rosterRes = await callGasGet<{
-    success?: boolean;
-    roster?: Record<string, Record<string, unknown>>;
-  }>(RADAR_CONFIG.MAIN_SYSTEM_URL, { action: 'getRoster' }, 10000);
+  // Fetch rosters from Master Hub + all 4 Grade Terminals in parallel so no LRN is ever missing
+  const grades = ['7', '8', '9', '10'];
+  const [rosterRes, ...termRosterRes] = await Promise.all([
+    callGasGet<{
+      success?: boolean;
+      roster?: Record<string, Record<string, unknown>>;
+    }>(RADAR_CONFIG.MAIN_SYSTEM_URL, { action: 'getRoster' }, 10000),
+    ...grades.map((g) =>
+      callGasGet<{
+        success?: boolean;
+        roster?: Record<string, Record<string, unknown>>;
+      }>(RADAR_CONFIG.TERMINAL_URLS[g], { action: 'getRoster', grade: g }, 9000).then(
+        (r) => ({ grade: g, res: r })
+      )
+    ),
+  ]);
 
   const rosterMap: Record<
     string,
     { lrn: string; name: string; grade: string; section: string; sex: SexType }
   > = {};
 
-  if (rosterRes.data?.roster) {
-    for (const [k, info] of Object.entries(rosterRes.data.roster)) {
+  const ingestLogRoster = (
+    raw: Record<string, Record<string, unknown>> | undefined,
+    fallbackGrade = ''
+  ) => {
+    if (!raw) return;
+    for (const [k, info] of Object.entries(raw)) {
       const lrn = cleanLrn(k || info?.lrn);
       if (lrn.length < 4) continue;
-      const g = cleanGrade(info?.grade);
+      const g = cleanGrade(info?.grade) || fallbackGrade;
       if (!g) continue;
+      const existing = rosterMap[lrn];
+      const parsedSex = cleanSex(info?.sex || info?.gender);
       rosterMap[lrn] = {
         lrn,
-        name: String(info?.name || `STUDENT ${lrn}`).trim().toUpperCase(),
-        grade: g,
-        section: String(info?.section || 'UNASSIGNED').trim().toUpperCase(),
-        sex: cleanSex(info?.sex || info?.gender),
+        name: String(info?.name || existing?.name || `STUDENT ${lrn}`).trim().toUpperCase(),
+        grade: g || existing?.grade || '',
+        section: String(info?.section || existing?.section || 'UNASSIGNED').trim().toUpperCase(),
+        sex: parsedSex !== 'UNSPECIFIED' ? parsedSex : existing?.sex || 'UNSPECIFIED',
       };
     }
+  };
+
+  for (const item of termRosterRes) {
+    ingestLogRoster(item.res.data?.roster, item.grade);
   }
+  ingestLogRoster(rosterRes.data?.roster);
 
   // Fetch logs from Master Hub + 4 Grade Terminals in parallel
   const dateParam = mode === 'adviser' ? '' : targetDate;
-  const grades = ['7', '8', '9', '10'];
 
   const [mainLogsRes, ...termLogsRes] = await Promise.all([
     callGasGet<{ success?: boolean; logs?: RawLogRow[] }>(

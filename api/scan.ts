@@ -110,7 +110,28 @@ export default async function handler(
       roster?: Record<string, Record<string, unknown>>;
     }>(RADAR_CONFIG.MAIN_SYSTEM_URL, { action: 'getRoster' }, 8000);
 
-    const matched = rosterRes.data?.roster?.[lrn];
+    let matched = rosterRes.data?.roster?.[lrn];
+    if (!matched) {
+      const termUrlsToTry = grade && RADAR_CONFIG.TERMINAL_URLS[grade]
+        ? [RADAR_CONFIG.TERMINAL_URLS[grade]]
+        : Object.values(RADAR_CONFIG.TERMINAL_URLS);
+      const termResults = await Promise.all(
+        termUrlsToTry.map((u) =>
+          callGasGet<{ success?: boolean; roster?: Record<string, Record<string, unknown>> }>(
+            u,
+            { action: 'getRoster' },
+            6000
+          )
+        )
+      );
+      for (const tr of termResults) {
+        if (tr.data?.roster?.[lrn]) {
+          matched = tr.data.roster[lrn];
+          break;
+        }
+      }
+    }
+
     if (matched) {
       if (!studentName) {
         studentName = String(matched.name || matched.studentName || '').trim().toUpperCase();
@@ -373,7 +394,12 @@ export default async function handler(
     },
   };
 
-  if (responsePayload.success) {
+  const allTargetsOk =
+    (!terminalUrl || terminalResult.ok) &&
+    (!relayUrl || adviserResult.ok) &&
+    masterResult.ok;
+
+  if (allTargetsOk) {
     storeIdempotency(eventId, responsePayload);
   }
 

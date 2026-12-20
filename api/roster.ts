@@ -43,10 +43,22 @@ export default async function handler(
     const filterGrade = cleanGrade(params.get('grade'));
     const filterSection = String(params.get('section') || '').trim().toUpperCase();
 
-    const masterRes = await callGasGet<{
-      success?: boolean;
-      roster?: Record<string, Record<string, unknown>>;
-    }>(RADAR_CONFIG.MAIN_SYSTEM_URL, { action: 'getRoster' }, 10000);
+    const gradesToCheck = filterGrade ? [filterGrade] : ['7', '8', '9', '10'];
+
+    const [masterRes, ...termResults] = await Promise.all([
+      callGasGet<{
+        success?: boolean;
+        roster?: Record<string, Record<string, unknown>>;
+      }>(RADAR_CONFIG.MAIN_SYSTEM_URL, { action: 'getRoster' }, 10000),
+      ...gradesToCheck.map((g) =>
+        callGasGet<{
+          success?: boolean;
+          roster?: Record<string, Record<string, unknown>>;
+        }>(RADAR_CONFIG.TERMINAL_URLS[g], { action: 'getRoster', grade: g }, 9000).then(
+          (r) => ({ g, r })
+        )
+      ),
+    ]);
 
     const rosterMap: Record<string, RosterStudent> = {};
 
@@ -68,7 +80,10 @@ export default async function handler(
             .toUpperCase(),
           grade: grade || existing?.grade || '',
           section: section || existing?.section || 'UNASSIGNED',
-          sex: cleanSex(info?.sex || info?.gender || existing?.sex),
+          sex:
+            cleanSex(info?.sex || info?.gender) !== 'UNSPECIFIED'
+              ? cleanSex(info?.sex || info?.gender)
+              : existing?.sex || 'UNSPECIFIED',
           parentEmail:
             normalizeEmail(info?.parentEmail || info?.email) ||
             existing?.parentEmail ||
@@ -84,25 +99,11 @@ export default async function handler(
       }
     };
 
-    ingestRoster(masterRes.data?.roster);
-
-    // If Master Hub failed or grade filter requested, also query matching Grade Terminal(s)
-    const gradesToCheck = filterGrade ? [filterGrade] : ['7', '8', '9', '10'];
-    if (!masterRes.ok || Object.keys(rosterMap).length === 0) {
-      const termResults = await Promise.all(
-        gradesToCheck.map((g) =>
-          callGasGet<{
-            success?: boolean;
-            roster?: Record<string, Record<string, unknown>>;
-          }>(RADAR_CONFIG.TERMINAL_URLS[g], { action: 'getRoster', grade: g }, 8000).then(
-            (r) => ({ g, r })
-          )
-        )
-      );
-      for (const { g, r } of termResults) {
-        ingestRoster(r.data?.roster, g);
-      }
+    // Merge Grade Terminals first, then Master Hub (so Master Hub enriches without dropping any Grade Terminal LRN)
+    for (const { g, r } of termResults) {
+      ingestRoster(r.data?.roster, g);
     }
+    ingestRoster(masterRes.data?.roster);
 
     const filtered: Record<string, RosterStudent> = {};
     for (const [lrn, st] of Object.entries(rosterMap)) {
