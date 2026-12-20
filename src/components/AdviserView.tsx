@@ -13,10 +13,34 @@ import type { AdviserFeedResponse, MessageLogEntry, RosterStudent } from '../typ
 import { getManilaNow } from '../utils/radarHelpers';
 import { RadarChart } from './RadarChart';
 
+const ADVISER_ASSIGNMENT_KEY = 'RADAR_ADVISER_ASSIGNMENT';
+
+function getInitialAdviserAssignment(): { grade: string; section: string } {
+  const params = new URLSearchParams(window.location.search);
+  const urlGrade = params.get('grade')?.replace(/[^0-9]/g, '');
+  const urlSection = params.get('section')?.trim().toUpperCase();
+  if (urlGrade && urlSection) {
+    return { grade: urlGrade, section: urlSection };
+  }
+  try {
+    const saved = localStorage.getItem(ADVISER_ASSIGNMENT_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as { grade?: string; section?: string };
+      if (parsed.grade && parsed.section) {
+        return { grade: parsed.grade, section: parsed.section };
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return { grade: '9', section: 'DIPLOMACY' };
+}
+
 export const AdviserView: React.FC = () => {
   const manila = getManilaNow();
-  const [grade, setGrade] = useState('9');
-  const [section, setSection] = useState('DIPLOMACY');
+  const initialAssignment = useMemo(() => getInitialAdviserAssignment(), []);
+  const [grade, setGrade] = useState(initialAssignment.grade);
+  const [section, setSection] = useState(initialAssignment.section);
   const [date, setDate] = useState(manila.dateYmd);
   const [month, setMonth] = useState(manila.dateYmd.slice(0, 7));
 
@@ -28,6 +52,9 @@ export const AdviserView: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [feed, setFeed] = useState<AdviserFeedResponse | null>(null);
   const [sectionsByGrade, setSectionsByGrade] = useState<Record<string, string[]>>({});
+  const [sectionMetaMap, setSectionMetaMap] = useState<
+    Record<string, { adviserEmail: string; relayUrl: string; count: number }>
+  >({});
 
   const [adminToken, setAdminToken] = useState('');
   const [testPhone, setTestPhone] = useState('');
@@ -36,8 +63,22 @@ export const AdviserView: React.FC = () => {
   const [msgLogs, setMsgLogs] = useState<MessageLogEntry[]>([]);
   const [retryingId, setRetryingId] = useState<string | null>(null);
 
+  const [adviserEmailInput, setAdviserEmailInput] = useState('');
+  const [relayUrlInput, setRelayUrlInput] = useState('');
   const [rosterCsv, setRosterCsv] = useState('');
   const [syncMsg, setSyncMsg] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        ADVISER_ASSIGNMENT_KEY,
+        JSON.stringify({ grade, section })
+      );
+    } catch {
+      // ignore
+    }
+  }, [grade, section]);
 
   useEffect(() => {
     fetch('/api/roster')
@@ -45,16 +86,29 @@ export const AdviserView: React.FC = () => {
       .then((data) => {
         if (!data.success || !data.roster) return;
         const map: Record<string, Set<string>> = {};
+        const meta: Record<string, { adviserEmail: string; relayUrl: string; count: number }> = {};
         Object.values(data.roster as Record<string, RosterStudent>).forEach((st) => {
           if (!st.grade || !st.section) return;
           if (!map[st.grade]) map[st.grade] = new Set();
           map[st.grade].add(st.section);
+          const key = `${st.grade}|${st.section}`;
+          if (!meta[key]) {
+            meta[key] = {
+              adviserEmail: st.adviserEmail || '',
+              relayUrl: st.relayUrl || '',
+              count: 0,
+            };
+          }
+          meta[key].count++;
+          if (!meta[key].adviserEmail && st.adviserEmail) meta[key].adviserEmail = st.adviserEmail;
+          if (!meta[key].relayUrl && st.relayUrl) meta[key].relayUrl = st.relayUrl;
         });
         const out: Record<string, string[]> = {};
         for (const [g, set] of Object.entries(map)) {
           out[g] = Array.from(set).sort();
         }
         setSectionsByGrade(out);
+        setSectionMetaMap(meta);
       })
       .catch(() => {});
   }, []);
@@ -193,7 +247,13 @@ export const AdviserView: React.FC = () => {
       const resp = await fetch('/api/roster', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ grade, section, students }),
+        body: JSON.stringify({
+          grade,
+          section,
+          adviserEmail: adviserEmailInput.trim(),
+          relayUrl: relayUrlInput.trim(),
+          students,
+        }),
       });
       const data = await resp.json();
       setSyncMsg(
@@ -280,6 +340,24 @@ export const AdviserView: React.FC = () => {
 
           <div className="header-actions">
             <span className="pill pill-gold">Grade {grade} - {section || 'SECTION'}</span>
+            {sectionMetaMap[`${grade}|${section}`]?.relayUrl ? (
+              <span className="pill pill-green">Adviser Sheet Relay Linked</span>
+            ) : (
+              <span className="pill pill-slate">Terminal Email Fallback</span>
+            )}
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '7px 11px', fontSize: '0.74rem' }}
+              onClick={() => {
+                const url = `${window.location.origin}/adviser?grade=${encodeURIComponent(grade)}&section=${encodeURIComponent(section)}`;
+                navigator.clipboard?.writeText(url);
+                setCopiedLink(true);
+                window.setTimeout(() => setCopiedLink(false), 2000);
+              }}
+            >
+              {copiedLink ? 'Copied Section Link!' : 'Copy My Section Link'}
+            </button>
             <button type="button" className="btn btn-gold" onClick={fetchAdviserFeed} disabled={loading}>
               <RefreshCw size={14} /> {loading ? 'Syncing...' : 'Refresh SF2'}
             </button>
@@ -578,8 +656,25 @@ export const AdviserView: React.FC = () => {
             Sync Section Roster (with SEX Field) to Grade Terminal &amp; Master Hub
           </div>
           <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: 8 }}>
-            Format per line: <code className="mono">LRN, STUDENT NAME, MALE/FEMALE, parent@email.com, 09XXXXXXXXX</code>
+            Advisers can sync from their Google Sheet (<strong>⚡ RADAR Sync</strong>) or paste CSV below:{' '}
+            <code className="mono">LRN, STUDENT NAME, MALE/FEMALE, parent@email.com, 09XXXXXXXXX</code>
           </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8, marginBottom: 8 }}>
+            <input
+              type="email"
+              className="input"
+              placeholder="Adviser DepEd Email (optional)"
+              value={adviserEmailInput}
+              onChange={(e) => setAdviserEmailInput(e.target.value)}
+            />
+            <input
+              type="url"
+              className="input"
+              placeholder="Adviser Sheet Apps Script relayUrl (optional)"
+              value={relayUrlInput}
+              onChange={(e) => setRelayUrlInput(e.target.value)}
+            />
+          </div>
           <textarea
             className="input mono"
             rows={4}

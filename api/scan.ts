@@ -14,6 +14,7 @@ import {
   dispatchSmsGate,
   formatPHMobileNumber,
   getManilaParts,
+  getPublicBaseUrl,
   isValidPHMobile,
   normalizeEmail,
   readJsonBody,
@@ -141,6 +142,7 @@ export default async function handler(
     scanType,
     punctuality,
     timestamp,
+    portalBaseUrl: getPublicBaseUrl(req),
   });
 
   const terminalUrl = grade ? RADAR_CONFIG.TERMINAL_URLS[grade] || '' : '';

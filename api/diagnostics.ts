@@ -7,6 +7,7 @@ import {
   dispatchSmsGate,
   formatPHMobileNumber,
   getManilaParts,
+  getPublicBaseUrl,
   getRecentMessageLogs,
   isAdminAuthorized,
   isValidPHMobile,
@@ -160,6 +161,7 @@ export default async function handler(
         scanType: 'TIME IN',
         punctuality: 'ON TIME (AM)',
         timestamp: manila.timestampStr,
+        portalBaseUrl: getPublicBaseUrl(req),
       });
 
       const targetRelay =
