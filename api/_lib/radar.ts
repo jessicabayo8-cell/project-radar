@@ -387,13 +387,21 @@ export async function dispatchSmsGate(
     };
   }
 
+  // Normalize SMSGate URL: the Android app shows /mobile/v1, while 3rd-party send endpoint is /3rdparty/v1/message
+  let targetSmsUrl = (SMSGATE_URL || 'https://api.sms-gate.app/3rdparty/v1/message').trim().replace(/\/+$/, '');
+  if (targetSmsUrl.endsWith('/mobile/v1')) {
+    targetSmsUrl = targetSmsUrl.replace(/\/mobile\/v1$/, '/3rdparty/v1/message');
+  } else if (targetSmsUrl.endsWith('/3rdparty/v1')) {
+    targetSmsUrl = `${targetSmsUrl}/message`;
+  }
+
   const authHeader =
     'Basic ' + Buffer.from(`${SMSGATE_USER}:${SMSGATE_PASS}`).toString('base64');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
 
   try {
-    const resp = await fetch(SMSGATE_URL, {
+    const resp = await fetch(targetSmsUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
