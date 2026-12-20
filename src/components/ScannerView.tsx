@@ -6,7 +6,6 @@ import {
   CameraOff,
   CheckCircle2,
   Clock,
-  FolderOpen,
   Lock,
   Maximize2,
   Radio,
@@ -65,9 +64,6 @@ export const ScannerView: React.FC = () => {
   const [queue, setQueue] = useState<QueuedScan[]>([]);
   const [flushing, setFlushing] = useState(false);
   const [showQueueDrawer, setShowQueueDrawer] = useState(false);
-  const [localPhotoCount, setLocalPhotoCount] = useState(0);
-  const localPhotosRef = useRef<Map<string, string>>(new Map());
-  const photoFolderInputRef = useRef<HTMLInputElement | null>(null);
 
   const [activeCard, setActiveCard] = useState<{
     student: RosterStudent;
@@ -238,6 +234,33 @@ export const ScannerView: React.FC = () => {
       }
 
       try {
+        // If student has no cached Drive photoUrl yet, fetch it in background from Master Hub / Drive
+        if (!student.photoUrl) {
+          fetch(`/api/history?lrn=${encodeURIComponent(lrn)}`)
+            .then((r) => r.json())
+            .then((hist) => {
+              const driveUrl = String(hist?.photoUrl || hist?.student?.photoUrl || '').trim();
+              if (!driveUrl) return;
+              setRoster((prev) => {
+                const existing = prev[lrn];
+                if (!existing) return prev;
+                const next = { ...prev, [lrn]: { ...existing, photoUrl: driveUrl } };
+                try {
+                  localStorage.setItem(ROSTER_CACHE_KEY, JSON.stringify(next));
+                } catch {
+                  // ignore
+                }
+                return next;
+              });
+              setActiveCard((cur) =>
+                cur && cur.student.lrn === lrn
+                  ? { ...cur, student: { ...cur.student, photoUrl: driveUrl } }
+                  : cur
+              );
+            })
+            .catch(() => {});
+        }
+
         const resp = await fetch('/api/scan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -468,42 +491,6 @@ export const ScannerView: React.FC = () => {
             {cameraActive ? 'Stop Cam' : 'Cam'}
           </button>
 
-          <button
-            type="button"
-            className={`btn ${localPhotoCount > 0 ? 'btn-success' : 'btn-outline'}`}
-            style={{ padding: '7px 11px', fontSize: '0.74rem' }}
-            onClick={() => photoFolderInputRef.current?.click()}
-            title="Select Desktop Photos Folder (LRN.jpg / .jpeg / .png)"
-          >
-            <FolderOpen size={15} />
-            {localPhotoCount > 0 ? `Photos (${localPhotoCount})` : 'Photos Folder'}
-          </button>
-          <input
-            ref={photoFolderInputRef}
-            type="file"
-            style={{ display: 'none' }}
-            multiple
-            accept="image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
-            {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
-            onChange={(e) => {
-              const files = e.target.files;
-              if (!files || files.length === 0) return;
-              const nextMap = new Map<string, string>();
-              for (let i = 0; i < files.length; i++) {
-                const file = files[i];
-                if (!/\.(jpe?g|png)$/i.test(file.name)) continue;
-                const baseName = file.name.replace(/\.[^.]+$/, '');
-                const lrnKey = cleanLrn(baseName);
-                if (lrnKey.length >= 4) {
-                  nextMap.set(lrnKey, URL.createObjectURL(file));
-                }
-              }
-              localPhotosRef.current.forEach((url) => URL.revokeObjectURL(url));
-              localPhotosRef.current = nextMap;
-              setLocalPhotoCount(nextMap.size);
-            }}
-          />
-
           <button type="button" className="btn btn-outline" style={{ padding: '7px 11px', fontSize: '0.74rem' }} onClick={toggleFullScreen} title="Full Screen">
             <Maximize2 size={15} />
           </button>
@@ -584,7 +571,6 @@ export const ScannerView: React.FC = () => {
             >
               <img
                 src={
-                  localPhotosRef.current.get(activeCard.student.lrn) ||
                   activeCard.student.photoUrl ||
                   `/photos/${activeCard.student.lrn}.jpg`
                 }
