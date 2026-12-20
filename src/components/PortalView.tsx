@@ -106,172 +106,186 @@ export const PortalView: React.FC = () => {
   const photoUrl = result?.photoUrl || result?.student?.photoUrl || '';
 
   return (
-    <div className="radar-container" style={{ maxWidth: 760, display: 'grid', gap: 16 }}>
-      {/* Search Card */}
-      <form
-        className="card"
-        onSubmit={(e) => {
-          e.preventDefault();
-          searchLrn(lrnInput);
-        }}
-      >
-        <label
-          htmlFor="portal-lrn-input"
-          style={{ display: 'block', fontSize: '0.78rem', fontWeight: 900, color: 'var(--deped-blue)', textTransform: 'uppercase', marginBottom: 8 }}
+    <div className="page-shell">
+      <header className="exec-header">
+        <div className="exec-header-inner">
+          <div className="brand-row">
+            <div className="brand-crest">🛡️</div>
+            <div className="brand-copy">
+              <div className="brand-eyebrow">DepEd SDO Las Piñas</div>
+              <div className="brand-title">Las Piñas CAA National High School</div>
+              <div className="brand-sub">Project RADAR — Parent &amp; Guardian Attendance Portal</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="page-container narrow">
+        {/* LRN Search Card */}
+        <form
+          className="card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            searchLrn(lrnInput);
+          }}
         >
-          Ilagay ang 12-Digit LRN ng Inyong Anak
-        </label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <input
-            id="portal-lrn-input"
-            type="tel"
-            inputMode="numeric"
-            className="input mono"
-            style={{ flex: 1, minWidth: 200, fontSize: '1.05rem', letterSpacing: 1.5 }}
-            placeholder="Hal. 136759170921"
-            maxLength={15}
-            value={lrnInput}
-            onChange={(e) => setLrnInput(e.target.value)}
-          />
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            <Search size={16} /> {loading ? 'Hinahanap...' : 'Tingnan ang Attendance'}
-          </button>
-        </div>
-        <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: 8 }}>
-          Kinukuha ang opisyal at eksaktong tala mula sa Master Hub, Grade Level Terminal, at Class Adviser Record.
-        </p>
-      </form>
-
-      {error && (
-        <div className="card" style={{ borderColor: '#fca5a5', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <ShieldAlert size={20} />
-          <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>{error}</span>
-        </div>
-      )}
-
-      {!result && !loading && !error && (
-        <div className="card" style={{ textAlign: 'center', padding: '36px 20px' }}>
-          <UserCheck size={36} color="#0f2b5c" style={{ margin: '0 auto 8px' }} />
-          <h3 style={{ fontSize: '1rem', fontWeight: 900, color: 'var(--deped-blue)' }}>
-            Handa nang Maghanap
-          </h3>
-          <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: 4 }}>
-            I-type ang Learner Reference Number (LRN) sa itaas upang makita ang kumpletong tala ng pagpasok at paglabas.
+          <label
+            htmlFor="portal-lrn-input"
+            style={{ display: 'block', fontSize: '0.78rem', fontWeight: 900, color: 'var(--deped-blue)', textTransform: 'uppercase', marginBottom: 8 }}
+          >
+            Ilagay ang 12-Digit LRN ng Inyong Anak
+          </label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <input
+              id="portal-lrn-input"
+              type="tel"
+              inputMode="numeric"
+              className="input mono"
+              style={{ flex: 1, minWidth: 200, fontSize: '1.05rem', letterSpacing: 1.5 }}
+              placeholder="Hal. 136759170921"
+              maxLength={15}
+              value={lrnInput}
+              onChange={(e) => setLrnInput(e.target.value)}
+            />
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              <Search size={16} /> {loading ? 'Hinahanap...' : 'Tingnan ang Attendance'}
+            </button>
+          </div>
+          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: 8 }}>
+            Kinukuha ang opisyal at eksaktong tala mula sa Master Hub, Grade Level Terminal, at Class Adviser Record.
           </p>
-        </div>
-      )}
+        </form>
 
-      {result && !loading && (
-        <>
-          {/* Student Profile Card */}
-          <div className="card" style={{ borderColor: 'var(--deped-blue)', borderWidth: 2, display: 'grid', gap: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <img
-                src={
-                  photoUrl ||
-                  `https://ui-avatars.com/api/?name=${encodeURIComponent(studentName)}&size=192&background=0f2b5c&color=fff&bold=true`
-                }
-                alt={studentName}
-                style={{ width: 74, height: 74, borderRadius: 16, objectFit: 'cover', border: '2px solid var(--deped-blue)' }}
-              />
-              <div>
-                <h2 style={{ fontSize: '1.15rem', fontWeight: 900, color: 'var(--deped-blue)' }}>{studentName}</h2>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)', marginTop: 2 }}>
-                  {grade || section ? `Baitang ${grade} - ${section}` : 'LPCAANHS Student'} • LRN: <span className="mono">{result.lrn}</span>
+        {error && (
+          <div className="card card-accent-red" style={{ color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <ShieldAlert size={20} />
+            <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>{error}</span>
+          </div>
+        )}
+
+        {!result && !loading && !error && (
+          <div className="card" style={{ textAlign: 'center', padding: '42px 20px' }}>
+            <UserCheck size={40} color="#0f2b5c" style={{ margin: '0 auto 10px' }} />
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 900, color: 'var(--deped-blue)' }}>
+              Handa nang Maghanap
+            </h3>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 4 }}>
+              I-type ang Learner Reference Number (LRN) sa itaas upang makita ang kumpletong tala ng pagpasok at paglabas.
+            </p>
+          </div>
+        )}
+
+        {result && !loading && (
+          <>
+            <div className="card" style={{ borderColor: 'var(--deped-blue)', borderWidth: 2, display: 'grid', gap: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <img
+                  src={
+                    photoUrl ||
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(studentName)}&size=192&background=0f2b5c&color=fff&bold=true`
+                  }
+                  alt={studentName}
+                  style={{ width: 76, height: 76, borderRadius: 16, objectFit: 'cover', objectPosition: 'center 22%', border: '2.5px solid var(--deped-blue)' }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <h2 style={{ fontSize: 'clamp(1.05rem, 3vw, 1.3rem)', fontWeight: 900, color: 'var(--deped-blue)', wordBreak: 'break-word' }}>
+                    {studentName}
+                  </h2>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)', marginTop: 3 }}>
+                    {grade || section ? `Baitang ${grade} - ${section}` : 'LPCAANHS Student'} • LRN: <span className="mono">{result.lrn}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                <div style={{ background: '#f0fdf4', borderRadius: 12, padding: 10, textAlign: 'center', border: '1px solid #bbf7d0' }}>
+                  <div className="mono" style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--success)' }}>{counts.timeIn}</div>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-muted)' }}>TIME IN</div>
+                </div>
+                <div style={{ background: '#fef2f2', borderRadius: 12, padding: 10, textAlign: 'center', border: '1px solid #fecaca' }}>
+                  <div className="mono" style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--danger)' }}>{counts.timeOut}</div>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-muted)' }}>TIME OUT</div>
+                </div>
+                <div style={{ background: '#fffbeb', borderRadius: 12, padding: 10, textAlign: 'center', border: '1px solid #fde68a' }}>
+                  <div className="mono" style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--deped-gold)' }}>{counts.alerts}</div>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-muted)' }}>LATE / EARLY</div>
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              <div style={{ background: '#f8fafc', borderRadius: 12, padding: 10, textAlign: 'center', border: '1px solid #e2e8f0' }}>
-                <div className="mono" style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--success)' }}>{counts.timeIn}</div>
-                <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-muted)' }}>TIME IN</div>
-              </div>
-              <div style={{ background: '#f8fafc', borderRadius: 12, padding: 10, textAlign: 'center', border: '1px solid #e2e8f0' }}>
-                <div className="mono" style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--danger)' }}>{counts.timeOut}</div>
-                <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-muted)' }}>TIME OUT</div>
-              </div>
-              <div style={{ background: '#f8fafc', borderRadius: 12, padding: 10, textAlign: 'center', border: '1px solid #e2e8f0' }}>
-                <div className="mono" style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--deped-gold)' }}>{counts.alerts}</div>
-                <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-muted)' }}>LATE / EARLY</div>
-              </div>
+            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+              {(
+                [
+                  ['ALL', `Lahat (${counts.all})`],
+                  ['TIME IN', `Time In (${counts.timeIn})`],
+                  ['TIME OUT', `Time Out (${counts.timeOut})`],
+                  ['ALERTS', `Late / Early (${counts.alerts})`],
+                ] as Array<[FilterMode, string]>
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`btn ${filter === key ? 'btn-primary' : 'btn-outline'}`}
+                  style={{ padding: '8px 14px', borderRadius: 999, fontSize: '0.76rem' }}
+                  onClick={() => setFilter(key)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-          </div>
 
-          {/* Filter Chips */}
-          <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
-            {(
-              [
-                ['ALL', `Lahat (${counts.all})`],
-                ['TIME IN', `Time In (${counts.timeIn})`],
-                ['TIME OUT', `Time Out (${counts.timeOut})`],
-                ['ALERTS', `Late / Early (${counts.alerts})`],
-              ] as Array<[FilterMode, string]>
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={`btn ${filter === key ? 'btn-primary' : 'btn-outline'}`}
-                style={{ padding: '7px 14px', borderRadius: 999, fontSize: '0.76rem' }}
-                onClick={() => setFilter(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {/* Logs */}
-          <div style={{ display: 'grid', gap: 10 }}>
-            {filteredLogs.length === 0 ? (
-              <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                Walang naitalang attendance record para sa kategoryang ito.
-              </div>
-            ) : (
-              filteredLogs.map((item, idx) => {
-                const isIn = item.scanType === 'TIME IN';
-                const isLate = item.status.includes('LATE');
-                const isEarly = item.status.includes('EARLY');
-                return (
-                  <div
-                    key={`${item.timestamp}_${idx}`}
-                    className="card"
-                    style={{
-                      borderLeftWidth: 5,
-                      borderLeftColor: isLate
-                        ? 'var(--danger)'
-                        : isEarly
-                          ? 'var(--deped-gold)'
-                          : isIn
-                            ? 'var(--success)'
-                            : 'var(--deped-blue)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 10,
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span className={`pill ${isIn ? 'pill-green' : 'pill-red'}`}>{item.scanType}</span>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                          • {item.scannerPin}
-                        </span>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {filteredLogs.length === 0 ? (
+                <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                  Walang naitalang attendance record para sa kategoryang ito.
+                </div>
+              ) : (
+                filteredLogs.map((item, idx) => {
+                  const isIn = item.scanType === 'TIME IN';
+                  const isLate = item.status.includes('LATE');
+                  const isEarly = item.status.includes('EARLY');
+                  return (
+                    <div
+                      key={`${item.timestamp}_${idx}`}
+                      className="card"
+                      style={{
+                        borderLeftWidth: 5,
+                        borderLeftColor: isLate
+                          ? 'var(--danger)'
+                          : isEarly
+                            ? 'var(--deped-gold)'
+                            : isIn
+                              ? 'var(--success)'
+                              : 'var(--deped-blue)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 10,
+                      }}
+                    >
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span className={`pill ${isIn ? 'pill-green' : 'pill-red'}`}>{item.scanType}</span>
+                          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                            • {item.scannerPin}
+                          </span>
+                        </div>
+                        <div className="mono" style={{ fontSize: '0.94rem', fontWeight: 800, marginTop: 4 }}>
+                          {item.timestamp}
+                        </div>
                       </div>
-                      <div className="mono" style={{ fontSize: '0.92rem', fontWeight: 800, marginTop: 4 }}>
-                        {item.timestamp}
-                      </div>
+                      <span className={`pill ${isLate ? 'pill-red' : isEarly ? 'pill-gold' : 'pill-green'}`}>
+                        {item.status || 'ON TIME'}
+                      </span>
                     </div>
-                    <span className={`pill ${isLate ? 'pill-red' : isEarly ? 'pill-gold' : 'pill-green'}`}>
-                      {item.status || 'ON TIME'}
-                    </span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </>
-      )}
+                  );
+                })
+              )}
+            </div>
+          </>
+        )}
+      </main>
     </div>
   );
 };

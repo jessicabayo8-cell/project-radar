@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
+  AlertTriangle,
   Camera,
   CameraOff,
   CheckCircle2,
   Clock,
   Lock,
+  Maximize2,
   Radio,
   RefreshCw,
   ShieldCheck,
   Wifi,
   WifiOff,
-  AlertTriangle,
 } from 'lucide-react';
 import type {
   QueuedScan,
@@ -83,13 +84,11 @@ export const ScannerView: React.FC = () => {
   const cardTimerRef = useRef<number | null>(null);
   const qrScannerRef = useRef<Html5Qrcode | null>(null);
 
-  // Manila clock ticker
   useEffect(() => {
     const t = window.setInterval(() => setClock(getManilaNow()), 1000);
     return () => window.clearInterval(t);
   }, []);
 
-  // Load roster from /api/roster
   const loadRoster = useCallback(async () => {
     if (!navigator.onLine) return;
     try {
@@ -100,7 +99,7 @@ export const ScannerView: React.FC = () => {
         try {
           localStorage.setItem(ROSTER_CACHE_KEY, JSON.stringify(data.roster));
         } catch {
-          // ignore quota
+          // ignore storage quota
         }
       }
     } catch {
@@ -208,7 +207,7 @@ export const ScannerView: React.FC = () => {
       if (cardTimerRef.current) window.clearTimeout(cardTimerRef.current);
       cardTimerRef.current = window.setTimeout(() => {
         setActiveCard(null);
-      }, 14000);
+      }, 15000);
 
       const payload: QueuedScan = {
         id: `${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
@@ -265,7 +264,6 @@ export const ScannerView: React.FC = () => {
     [unlocked, roster, terminalSelection, scanMode]
   );
 
-  // Global keyboard barcode scanner trap
   useEffect(() => {
     if (!unlocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -322,6 +320,14 @@ export const ScannerView: React.FC = () => {
     }, 80);
   };
 
+  const toggleFullScreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
@@ -350,23 +356,30 @@ export const ScannerView: React.FC = () => {
 
   if (!unlocked) {
     return (
-      <div className="radar-container" style={{ maxWidth: 440, paddingTop: 48 }}>
-        <form className="card" onSubmit={handleUnlock} style={{ textAlign: 'center', display: 'grid', gap: 14 }}>
+      <div className="tv-shell" style={{ justifyContent: 'center', alignItems: 'center' }}>
+        <form
+          className="card"
+          onSubmit={handleUnlock}
+          style={{ width: '100%', maxWidth: 420, textAlign: 'center', display: 'grid', gap: 16, borderWidth: 3, borderColor: 'var(--deped-blue)' }}
+        >
           <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <div style={{ width: 56, height: 56, borderRadius: 16, background: '#eff6ff', color: 'var(--deped-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 60, height: 60, borderRadius: 18, background: '#eff6ff', color: 'var(--deped-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Lock size={28} />
             </div>
           </div>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 900, color: 'var(--deped-blue)' }}>
-            PROJECT RADAR GATE STATION
-          </h2>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-            Enter station passcode to activate 3-way attendance fan-out
-          </p>
+          <div>
+            <div className="brand-eyebrow" style={{ color: 'var(--deped-gold)' }}>LPCAANHS Gate Kiosk</div>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--deped-blue)', marginTop: 4 }}>
+              PROJECT RADAR TV STATION
+            </h2>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: 4 }}>
+              Enter station passcode to unlock gate display
+            </p>
+          </div>
           <input
             type="password"
             className="input mono"
-            style={{ textAlign: 'center', fontSize: '1.25rem', letterSpacing: 6 }}
+            style={{ textAlign: 'center', fontSize: '1.35rem', letterSpacing: 6 }}
             placeholder="••••"
             maxLength={12}
             value={passcode}
@@ -374,12 +387,12 @@ export const ScannerView: React.FC = () => {
             autoFocus
           />
           {authError && (
-            <div style={{ color: 'var(--danger)', fontSize: '0.8rem', fontWeight: 800 }}>
+            <div style={{ color: 'var(--danger)', fontSize: '0.82rem', fontWeight: 800 }}>
               {authError}
             </div>
           )}
-          <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-            Unlock Gate Scanner
+          <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '13px 16px' }}>
+            Unlock Gate Display
           </button>
         </form>
       </div>
@@ -387,78 +400,72 @@ export const ScannerView: React.FC = () => {
   }
 
   return (
-    <div className="radar-container" style={{ display: 'grid', gap: 14 }}>
-      {/* Control Header */}
-      <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <span className="pill pill-blue">
-            <Radio size={13} /> Terminal:
-          </span>
-          {(['ALL', '7', '8', '9', '10'] as TerminalSelection[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              className={`btn ${terminalSelection === t ? 'btn-primary' : 'btn-outline'}`}
-              style={{ padding: '6px 12px', fontSize: '0.74rem' }}
-              onClick={() => setTerminalSelection(t)}
-            >
-              {t === 'ALL' ? 'All Grades' : `Grade ${t}`}
-            </button>
-          ))}
+    <div className="tv-shell">
+      {/* STANDALONE TV TOP BAR (NO ADVISER / PORTAL / PRINCIPAL TABS) */}
+      <header className="tv-topbar">
+        <div className="tv-brand">
+          <h1>LAS PIÑAS CAA NATIONAL HIGH SCHOOL</h1>
+          <p>PROJECT RADAR — REAL-TIME GATE ATTENDANCE DISPLAY</p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          {(['AUTO', 'TIME IN', 'TIME OUT'] as ScanMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={`btn ${
-                scanMode === m
-                  ? m === 'TIME OUT'
-                    ? 'btn-danger'
-                    : m === 'TIME IN'
-                      ? 'btn-success'
-                      : 'btn-primary'
-                  : 'btn-outline'
-              }`}
-              style={{ padding: '6px 12px', fontSize: '0.74rem' }}
-              onClick={() => setScanMode(m)}
-            >
-              {m}
-            </button>
-          ))}
+        <div className="tv-controls">
+          <div className="tv-segmented" role="group" aria-label="Grade Terminal Selector">
+            {(['ALL', '7', '8', '9', '10'] as TerminalSelection[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`tv-seg-btn ${terminalSelection === t ? 'active' : ''}`}
+                onClick={() => setTerminalSelection(t)}
+              >
+                {t === 'ALL' ? 'ALL' : `G${t}`}
+              </button>
+            ))}
+          </div>
 
-          <button type="button" className="btn btn-outline" style={{ padding: '6px 12px', fontSize: '0.74rem' }} onClick={toggleCamera}>
+          <div className="tv-segmented" role="group" aria-label="Scan Mode">
+            <button
+              type="button"
+              className={`tv-seg-btn ${scanMode === 'AUTO' ? 'active' : ''}`}
+              onClick={() => setScanMode('AUTO')}
+            >
+              AUTO
+            </button>
+            <button
+              type="button"
+              className={`tv-seg-btn ${scanMode === 'TIME IN' ? 'active-in' : ''}`}
+              onClick={() => setScanMode('TIME IN')}
+            >
+              IN
+            </button>
+            <button
+              type="button"
+              className={`tv-seg-btn ${scanMode === 'TIME OUT' ? 'active-out' : ''}`}
+              onClick={() => setScanMode('TIME OUT')}
+            >
+              OUT
+            </button>
+          </div>
+
+          <button type="button" className="btn btn-outline" style={{ padding: '7px 11px', fontSize: '0.74rem' }} onClick={toggleCamera}>
             {cameraActive ? <CameraOff size={15} /> : <Camera size={15} />}
-            {cameraActive ? 'Stop Cam' : 'Camera'}
+            {cameraActive ? 'Stop Cam' : 'Cam'}
           </button>
-        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto' }}>
-          <button
-            type="button"
-            className={`pill ${queue.length > 0 ? 'pill-gold' : 'pill-slate'}`}
-            style={{ border: 'none', cursor: 'pointer', padding: '6px 10px' }}
-            onClick={() => setShowQueueDrawer((v) => !v)}
-          >
-            {online ? <Wifi size={13} /> : <WifiOff size={13} />}
-            {online ? 'Online' : 'Offline'} • Queue: {queue.length}
+          <button type="button" className="btn btn-outline" style={{ padding: '7px 11px', fontSize: '0.74rem' }} onClick={toggleFullScreen} title="Full Screen">
+            <Maximize2 size={15} />
           </button>
-          <div style={{ textAlign: 'right' }}>
-            <div className="mono" style={{ fontSize: '1.15rem', fontWeight: 900, color: 'var(--deped-blue)', lineHeight: 1 }}>
-              {clock.time12}
-            </div>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-              {clock.dateYmd} (PHT)
-            </div>
+
+          <div className="tv-clock-wrap">
+            <div className="tv-clock-time">{clock.time12}</div>
+            <div className="tv-clock-date">{clock.dateYmd} (PHT)</div>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Offline Queue Manager */}
+      {/* OFFLINE QUEUE DRAWER */}
       {showQueueDrawer && (
-        <div className="card" style={{ borderColor: '#f59e0b', background: '#fffbeb' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        <div className="card card-accent-gold" style={{ maxWidth: 1320, width: '100%', margin: '0 auto' }}>
+          <div className="card-head" style={{ marginBottom: 8 }}>
             <div className="card-title" style={{ color: '#b45309' }}>
               <AlertTriangle size={16} /> Offline Scan Queue ({queue.length} pending)
             </div>
@@ -474,7 +481,7 @@ export const ScannerView: React.FC = () => {
           </div>
           {queue.length === 0 ? (
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-              All scans have been synced to Grade Terminal, Adviser Sheet, and Master Hub.
+              All scans synced to Grade Terminal, Adviser Sheet, and Master Hub.
             </p>
           ) : (
             <div style={{ display: 'grid', gap: 6 }}>
@@ -492,139 +499,162 @@ export const ScannerView: React.FC = () => {
         </div>
       )}
 
-      {/* Manual LRN / Barcode Entry */}
-      <form
-        className="card"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (manualLrn.trim()) {
-            handleScan(manualLrn);
-            setManualLrn('');
-          }
-        }}
-      >
-        <input
-          type="tel"
-          inputMode="numeric"
-          className="input mono"
-          style={{ flex: 1, minWidth: 210, fontSize: '1rem', letterSpacing: 1.5 }}
-          placeholder="Scan 2D Barcode or enter 12-digit LRN..."
-          value={manualLrn}
-          onChange={(e) => setManualLrn(e.target.value)}
-        />
-        <button type="submit" className="btn btn-primary">
-          Record Scan ({Object.keys(roster).length} Roster Cached)
-        </button>
-      </form>
-
-      {/* Camera Viewport */}
+      {/* CAMERA OVERLAY */}
       {cameraActive && (
-        <div className="card" style={{ maxWidth: 360, margin: '0 auto', width: '100%' }}>
+        <div className="card" style={{ maxWidth: 340, width: '100%', margin: '0 auto', padding: 10 }}>
           <div id="radar-qr-reader" style={{ width: '100%' }} />
         </div>
       )}
 
-      {/* Active Student Card or Standby */}
-      {activeCard ? (
-        <div
-          className="card"
-          style={{
-            borderWidth: 3,
-            borderColor: activeCard.duplicate
-              ? 'var(--deped-gold)'
-              : activeCard.scanType === 'TIME IN'
-                ? 'var(--success)'
-                : 'var(--danger)',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: 20,
-            alignItems: 'center',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <img
-              src={
-                activeCard.student.photoUrl ||
-                `https://ui-avatars.com/api/?name=${encodeURIComponent(activeCard.student.name)}&size=320&background=0f2b5c&color=fff&bold=true`
-              }
-              alt={activeCard.student.name}
+      {/* CENTRAL TV VIEWPORT */}
+      <main className="tv-viewport">
+        {activeCard ? (
+          <div
+            className="tv-student-card"
+            style={{
+              borderColor: activeCard.duplicate
+                ? 'var(--deped-gold)'
+                : activeCard.scanType === 'TIME IN'
+                  ? 'var(--success)'
+                  : 'var(--danger)',
+            }}
+          >
+            <div
+              className="tv-photo-frame"
               style={{
-                width: 210,
-                height: 250,
-                objectFit: 'cover',
-                borderRadius: 18,
-                border: '3px solid var(--deped-blue)',
+                borderColor: activeCard.duplicate
+                  ? 'var(--deped-gold)'
+                  : 'var(--deped-blue)',
               }}
-            />
-          </div>
-
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <span className={`pill ${activeCard.scanType === 'TIME IN' ? 'pill-green' : 'pill-red'}`}>
-                {activeCard.scanType}
-              </span>
-              <span className={`pill ${activeCard.punctuality.isLate ? 'pill-red' : activeCard.punctuality.isEarly ? 'pill-gold' : 'pill-green'}`}>
-                {activeCard.punctuality.text}
-              </span>
-              {activeCard.duplicate && <span className="pill pill-gold">ALREADY SCANNED</span>}
-              {activeCard.queuedOffline && <span className="pill pill-gold">SAVED OFFLINE</span>}
+            >
+              <img
+                src={
+                  activeCard.student.photoUrl ||
+                  `https://ui-avatars.com/api/?name=${encodeURIComponent(activeCard.student.name)}&size=512&background=0f2b5c&color=fff&bold=true`
+                }
+                alt={activeCard.student.name}
+              />
             </div>
 
-            <h2 style={{ fontSize: 'clamp(1.4rem, 3vw, 2.2rem)', fontWeight: 900, color: 'var(--deped-blue)', lineHeight: 1.1 }}>
-              {activeCard.student.name}
-            </h2>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
-              <div style={{ background: '#f8fafc', padding: 10, borderRadius: 12, border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 800 }}>LRN</div>
-                <div className="mono" style={{ fontSize: '1rem', fontWeight: 900 }}>{maskLrn(activeCard.student.lrn)}</div>
+            <div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <span className={`pill ${activeCard.scanType === 'TIME IN' ? 'pill-green' : 'pill-red'}`} style={{ fontSize: '0.82rem', padding: '6px 14px' }}>
+                  {activeCard.scanType}
+                </span>
+                <span className={`pill ${activeCard.punctuality.isLate ? 'pill-red' : activeCard.punctuality.isEarly ? 'pill-gold' : 'pill-green'}`} style={{ fontSize: '0.82rem', padding: '6px 14px' }}>
+                  {activeCard.punctuality.text}
+                </span>
+                {activeCard.duplicate && <span className="pill pill-gold">ALREADY SCANNED</span>}
+                {activeCard.queuedOffline && <span className="pill pill-gold">SAVED OFFLINE</span>}
               </div>
-              <div style={{ background: '#f8fafc', padding: 10, borderRadius: 12, border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 800 }}>GRADE & SECTION</div>
-                <div style={{ fontSize: '1rem', fontWeight: 900 }}>
-                  {activeCard.student.grade ? `G${activeCard.student.grade} - ${activeCard.student.section}` : 'LPCAANHS'}
+
+              <h2 className="tv-student-name">{activeCard.student.name}</h2>
+
+              <div className="tv-meta-grid">
+                <div className="tv-meta-tile">
+                  <div className="tv-meta-lbl">Learner Reference Number</div>
+                  <div className="tv-meta-val mono">{maskLrn(activeCard.student.lrn)}</div>
+                </div>
+                <div className="tv-meta-tile">
+                  <div className="tv-meta-lbl">Grade & Section</div>
+                  <div className="tv-meta-val">
+                    {activeCard.student.grade ? `Grade ${activeCard.student.grade} - ${activeCard.student.section}` : 'LPCAANHS'}
+                  </div>
+                </div>
+                <div className="tv-meta-tile">
+                  <div className="tv-meta-lbl">Exact Timestamp</div>
+                  <div className="tv-meta-val mono">{activeCard.timestamp}</div>
+                </div>
+                <div className="tv-meta-tile">
+                  <div className="tv-meta-lbl">3-Way Verification</div>
+                  <div className="tv-meta-val" style={{ color: 'var(--success)' }}>
+                    {activeCard.queuedOffline ? 'QUEUED LOCALLY' : 'RECORDED'}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* 3-Way Fan-Out & Notification Diagnostics */}
-            {activeCard.apiResult?.routing && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 4 }}>
-                <span className={`pill ${activeCard.apiResult.routing.gradeTerminal.ok ? 'pill-green' : 'pill-red'}`}>
-                  <CheckCircle2 size={12} /> Grade {activeCard.apiResult.routing.gradeTerminal.grade || '?'} Terminal
-                </span>
-                <span className={`pill ${activeCard.apiResult.routing.adviserRelay.ok ? 'pill-green' : 'pill-gold'}`}>
-                  <ShieldCheck size={12} /> Adviser Sheet
-                </span>
-                <span className={`pill ${activeCard.apiResult.routing.masterHub.ok ? 'pill-green' : 'pill-red'}`}>
-                  <Clock size={12} /> Master Hub
-                </span>
-                {activeCard.apiResult.notifications?.sms.triggered && (
-                  <span className={`pill ${activeCard.apiResult.notifications.sms.ok ? 'pill-green' : 'pill-red'}`}>
-                    SMSGate: {activeCard.apiResult.notifications.sms.status}
+              {activeCard.apiResult?.routing && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
+                  <span className={`pill ${activeCard.apiResult.routing.gradeTerminal.ok ? 'pill-green' : 'pill-red'}`}>
+                    <CheckCircle2 size={12} /> Grade {activeCard.apiResult.routing.gradeTerminal.grade || '?'} Terminal
                   </span>
-                )}
-                {activeCard.apiResult.notifications?.email.recipient && (
-                  <span className={`pill ${activeCard.apiResult.notifications.email.status === 'SENT' ? 'pill-green' : 'pill-red'}`}>
-                    Email: {activeCard.apiResult.notifications.email.status}
+                  <span className={`pill ${activeCard.apiResult.routing.adviserRelay.ok ? 'pill-green' : 'pill-gold'}`}>
+                    <ShieldCheck size={12} /> Adviser Sheet
                   </span>
-                )}
-              </div>
-            )}
+                  <span className={`pill ${activeCard.apiResult.routing.masterHub.ok ? 'pill-green' : 'pill-red'}`}>
+                    <Clock size={12} /> Master Hub
+                  </span>
+                  {activeCard.apiResult.notifications?.sms.triggered && (
+                    <span className={`pill ${activeCard.apiResult.notifications.sms.ok ? 'pill-green' : 'pill-red'}`}>
+                      SMSGate: {activeCard.apiResult.notifications.sms.status}
+                    </span>
+                  )}
+                  {activeCard.apiResult.notifications?.email.recipient && (
+                    <span className={`pill ${activeCard.apiResult.notifications.email.status === 'SENT' ? 'pill-green' : 'pill-red'}`}>
+                      Email: {activeCard.apiResult.notifications.email.status}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
+        ) : (
+          <div className="tv-standby-card">
+            <div className="tv-pulse-ring">
+              <Radio size={44} color="#0f2b5c" />
+            </div>
+            <h2 style={{ fontSize: 'clamp(1.6rem, 3.2vw, 3rem)', fontWeight: 900, color: 'var(--deped-blue)' }}>
+              READY TO SCAN
+            </h2>
+            <p style={{ fontSize: 'clamp(0.9rem, 1.3vw, 1.25rem)', color: 'var(--text-muted)', fontWeight: 700 }}>
+              I-scan ang Student ID Barcode sa scanner o ilagay ang LRN sa ibaba
+            </p>
+            <form
+              style={{ display: 'flex', flexWrap: 'wrap', gap: 8, width: '100%', maxWidth: 520, marginTop: 6 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (manualLrn.trim()) {
+                  handleScan(manualLrn);
+                  setManualLrn('');
+                }
+              }}
+            >
+              <input
+                type="tel"
+                inputMode="numeric"
+                className="input mono"
+                style={{ flex: 1, minWidth: 190, textAlign: 'center', fontSize: '1.05rem', letterSpacing: 1.5 }}
+                placeholder="Enter 12-digit LRN..."
+                value={manualLrn}
+                onChange={(e) => setManualLrn(e.target.value)}
+              />
+              <button type="submit" className="btn btn-primary">
+                Scan LRN
+              </button>
+            </form>
+          </div>
+        )}
+      </main>
+
+      {/* STANDALONE TV BOTTOM BAR */}
+      <footer className="tv-bottombar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className={`pill ${online ? 'pill-green' : 'pill-red'}`}>
+            {online ? <Wifi size={12} /> : <WifiOff size={12} />}
+            {online ? '3-WAY LIVE RELAY ACTIVE' : 'OFFLINE QUEUE MODE'}
+          </span>
+          <span>{Object.keys(roster).length} Learners Cached</span>
         </div>
-      ) : (
-        <div className="card" style={{ textAlign: 'center', padding: '48px 20px' }}>
-          <div style={{ fontSize: '2.6rem', marginBottom: 8 }}>📡</div>
-          <h2 style={{ fontSize: '1.35rem', fontWeight: 900, color: 'var(--deped-blue)' }}>
-            READY TO SCAN
-          </h2>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: 4 }}>
-            Every scan automatically routes to Grade Terminal, Adviser Sheet + DepEd Email, and Master Hub.
-          </p>
-        </div>
-      )}
+
+        <button
+          type="button"
+          className={`pill ${queue.length > 0 ? 'pill-gold' : 'pill-slate'}`}
+          style={{ cursor: 'pointer' }}
+          onClick={() => setShowQueueDrawer((v) => !v)}
+        >
+          Offline Queue: {queue.length}
+        </button>
+      </footer>
     </div>
   );
 };
