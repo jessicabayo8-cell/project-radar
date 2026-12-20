@@ -1,0 +1,53 @@
+{
+  "name": "Project RADAR — LPCAANHS",
+  "short_name": "Project RADAR",
+  "description": "Real-Time Attendance Data and Automated Reporting for Las Piñas CAA National High School (DepEd SDO Las Piñas)",
+  "start_url": "/scanner",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f2b5c",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Gate Scanner",
+      "short_name": "Scanner",
+      "url": "/scanner"
+    },
+    {
+      "name": "Principal Monitor",
+      "short_name": "Principal",
+      "url": "/principal"
+    },
+    {
+      "name": "Adviser SF2",
+      "short_name": "Adviser",
+      "url": "/adviser"
+    },
+    {
+      "name": "Parent Portal",
+      "short_name": "Portal",
+      "url": "/portal"
+    }
+  ]
+}

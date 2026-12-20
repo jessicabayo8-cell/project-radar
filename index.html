@@ -3,35 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-    <script>
-      (function () {
-        try {
-          var ua = navigator.userAgent || '';
-          var isIOS =
-            /iPhone|iPad|iPod/i.test(ua) ||
-            (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
-          var isAndroidPhone =
-            /Android/i.test(ua) &&
-            (/Mobile/i.test(ua) || Math.min(window.screen.width || 9999, window.screen.height || 9999) <= 900);
-          var isOtherMobile = /webOS|BlackBerry|IEMobile|Opera Mini|Windows Phone/i.test(ua);
-          if (isIOS || isAndroidPhone || isOtherMobile) {
-            document.documentElement.classList.add('kp-mobile-device');
-          }
-        } catch (e) {}
-      })();
-    </script>
-    <meta name="theme-color" content="#15803d" />
-    <meta name="description" content="KeyPop — Classroom OMR Answer Sheet Scanner and Grading Portal for Teachers" />
+    <meta name="theme-color" content="#0f2b5c" />
+    <meta name="description" content="Project RADAR — Real-Time Attendance Data and Automated Reporting for Las Piñas CAA National High School (DepEd SDO Las Piñas)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="KeyPop" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Project RADAR" />
+    <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-    <title>KeyPop — Classroom OMR Answer Sheet Scanner</title>
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <title>Project RADAR — Las Piñas CAA National High School</title>
   </head>
   <body>
     <div id="root"></div>
