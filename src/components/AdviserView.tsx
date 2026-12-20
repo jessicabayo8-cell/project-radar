@@ -3,13 +3,10 @@ import {
   AlertTriangle,
   Award,
   BarChart3,
-  Mail,
-  MessageSquare,
   RefreshCw,
-  Send,
   Users,
 } from 'lucide-react';
-import type { AdviserFeedResponse, MessageLogEntry, RosterStudent } from '../types';
+import type { AdviserFeedResponse, RosterStudent } from '../types';
 import { getManilaNow } from '../utils/radarHelpers';
 import { RadarChart } from './RadarChart';
 
@@ -56,17 +53,6 @@ export const AdviserView: React.FC = () => {
     Record<string, { adviserEmail: string; relayUrl: string; count: number }>
   >({});
 
-  const [adminToken, setAdminToken] = useState('');
-  const [testPhone, setTestPhone] = useState('');
-  const [testEmail, setTestEmail] = useState('');
-  const [diagResult, setDiagResult] = useState('');
-  const [msgLogs, setMsgLogs] = useState<MessageLogEntry[]>([]);
-  const [retryingId, setRetryingId] = useState<string | null>(null);
-
-  const [adviserEmailInput, setAdviserEmailInput] = useState('');
-  const [relayUrlInput, setRelayUrlInput] = useState('');
-  const [rosterCsv, setRosterCsv] = useState('');
-  const [syncMsg, setSyncMsg] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -126,16 +112,9 @@ export const AdviserView: React.FC = () => {
         cumThreshold: String(cumThreshold),
         pctThreshold: String(pctThreshold),
       }).toString();
-      const [feedResp, msgResp] = await Promise.all([
-        fetch(`/api/logs?${qs}`),
-        fetch('/api/sms'),
-      ]);
+      const feedResp = await fetch(`/api/logs?${qs}`);
       const feedData = (await feedResp.json()) as AdviserFeedResponse;
       if (feedData.success) setFeed(feedData);
-      const msgData = await msgResp.json();
-      if (msgData.success && Array.isArray(msgData.logs)) {
-        setMsgLogs(msgData.logs);
-      }
     } finally {
       setLoading(false);
     }
@@ -187,85 +166,6 @@ export const AdviserView: React.FC = () => {
     const list = feed?.perfectAttendance || [];
     return zeroLateOnly ? list.filter((p) => p.zeroLate) : list;
   }, [feed, zeroLateOnly]);
-
-  const runDiagnostic = async (action: 'test_sms' | 'test_email') => {
-    setDiagResult('Running diagnostic...');
-    try {
-      const resp = await fetch('/api/diagnostics', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(adminToken ? { 'X-Radar-Admin-Token': adminToken } : {}),
-        },
-        body: JSON.stringify({
-          action,
-          phone: testPhone,
-          email: testEmail,
-          grade,
-        }),
-      });
-      const data = await resp.json();
-      setDiagResult(JSON.stringify(data, null, 2));
-      fetchAdviserFeed();
-    } catch (err) {
-      setDiagResult(err instanceof Error ? err.message : 'Request failed');
-    }
-  };
-
-  const retryFailedSms = async (logId: string) => {
-    setRetryingId(logId);
-    try {
-      const resp = await fetch('/api/sms', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(adminToken ? { 'X-Radar-Admin-Token': adminToken } : {}),
-        },
-        body: JSON.stringify({ action: 'retry', logId }),
-      });
-      const data = await resp.json();
-      setDiagResult(JSON.stringify(data, null, 2));
-      fetchAdviserFeed();
-    } finally {
-      setRetryingId(null);
-    }
-  };
-
-  const handleCsvSync = async () => {
-    setSyncMsg('Syncing...');
-    const lines = rosterCsv
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const students = lines.map((line) => {
-      const [lrn, name, sex, parentEmail, parentPhone] = line
-        .split(',')
-        .map((c) => c.trim());
-      return { lrn, name, grade, section, sex: sex || 'UNSPECIFIED', parentEmail, parentPhone };
-    });
-    try {
-      const resp = await fetch('/api/roster', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          grade,
-          section,
-          adviserEmail: adviserEmailInput.trim(),
-          relayUrl: relayUrlInput.trim(),
-          students,
-        }),
-      });
-      const data = await resp.json();
-      setSyncMsg(
-        data.success
-          ? `Synced ${data.count} learners to Grade ${grade} Terminal & Master Hub.`
-          : `Sync failed: ${data.error}`
-      );
-      fetchAdviserFeed();
-    } catch (err) {
-      setSyncMsg(err instanceof Error ? err.message : 'Sync failed');
-    }
-  };
 
   const renderGenderBlock = (
     title: string,
@@ -552,143 +452,6 @@ export const AdviserView: React.FC = () => {
                 </tbody>
               </table>
             </div>
-          </div>
-        </div>
-
-        {/* Diagnostics & Failed Retry */}
-        <div className="card">
-          <div className="card-title" style={{ marginBottom: 10 }}>
-            <MessageSquare size={17} /> SMSGate &amp; Email Delivery Diagnostics + Failed Retry
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 12 }}>
-            <input
-              type="password"
-              className="input"
-              placeholder="Optional Admin Token (X-Radar-Admin-Token)"
-              value={adminToken}
-              onChange={(e) => setAdminToken(e.target.value)}
-            />
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input
-                type="tel"
-                className="input"
-                placeholder="Test PH Mobile (09XXXXXXXXX)"
-                value={testPhone}
-                onChange={(e) => setTestPhone(e.target.value)}
-              />
-              <button type="button" className="btn btn-primary" onClick={() => runDiagnostic('test_sms')}>
-                <Send size={14} /> Test SMS
-              </button>
-            </div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input
-                type="email"
-                className="input"
-                placeholder="Test Parent Email"
-                value={testEmail}
-                onChange={(e) => setTestEmail(e.target.value)}
-              />
-              <button type="button" className="btn btn-success" onClick={() => runDiagnostic('test_email')}>
-                <Mail size={14} /> Test Email
-              </button>
-            </div>
-          </div>
-
-          {diagResult && (
-            <pre className="mono" style={{ background: '#0f172a', color: '#e2e8f0', padding: 12, borderRadius: 12, fontSize: '0.72rem', overflowX: 'auto', marginBottom: 12 }}>
-              {diagResult}
-            </pre>
-          )}
-
-          <div className="table-wrap">
-            <table className="radar-table">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Channel</th>
-                  <th>Recipient</th>
-                  <th>Status</th>
-                  <th>Details</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {msgLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                      No recent SMS/Email dispatch logs in this server instance yet.
-                    </td>
-                  </tr>
-                ) : (
-                  msgLogs.slice(0, 20).map((m) => (
-                    <tr key={m.id}>
-                      <td className="mono">{m.timestamp}</td>
-                      <td>{m.channel}</td>
-                      <td className="mono">{m.recipient}</td>
-                      <td>
-                        <span className={`pill ${m.status === 'FAILED' ? 'pill-red' : m.status === 'QUEUED' ? 'pill-gold' : 'pill-green'}`}>
-                          {m.status}
-                        </span>
-                      </td>
-                      <td style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.details}</td>
-                      <td>
-                        {m.status === 'FAILED' && m.channel === 'SMS' && (
-                          <button
-                            type="button"
-                            className="btn btn-danger"
-                            style={{ padding: '4px 10px', fontSize: '0.7rem' }}
-                            disabled={retryingId === m.id}
-                            onClick={() => retryFailedSms(m.id)}
-                          >
-                            {retryingId === m.id ? 'Retrying...' : 'Retry'}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Quick Roster CSV Sync */}
-        <div className="card">
-          <div className="card-title" style={{ marginBottom: 8 }}>
-            Sync Section Roster (with SEX Field) to Grade Terminal &amp; Master Hub
-          </div>
-          <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: 8 }}>
-            Advisers can sync from their Google Sheet (<strong>⚡ RADAR Sync</strong>) or paste CSV below:{' '}
-            <code className="mono">LRN, STUDENT NAME, MALE/FEMALE, parent@email.com, 09XXXXXXXXX</code>
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8, marginBottom: 8 }}>
-            <input
-              type="email"
-              className="input"
-              placeholder="Adviser DepEd Email (optional)"
-              value={adviserEmailInput}
-              onChange={(e) => setAdviserEmailInput(e.target.value)}
-            />
-            <input
-              type="url"
-              className="input"
-              placeholder="Adviser Sheet Apps Script relayUrl (optional)"
-              value={relayUrlInput}
-              onChange={(e) => setRelayUrlInput(e.target.value)}
-            />
-          </div>
-          <textarea
-            className="input mono"
-            rows={4}
-            placeholder="136759170921, DELA CRUZ JUAN, MALE, parent@gmail.com, 09171234567"
-            value={rosterCsv}
-            onChange={(e) => setRosterCsv(e.target.value)}
-          />
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 10 }}>
-            <button type="button" className="btn btn-primary" onClick={handleCsvSync} disabled={!rosterCsv.trim()}>
-              Sync Roster Now
-            </button>
-            {syncMsg && <span style={{ fontSize: '0.8rem', fontWeight: 700 }}>{syncMsg}</span>}
           </div>
         </div>
       </main>
