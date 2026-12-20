@@ -38,6 +38,22 @@ body {
   color: var(--text-main);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  position: relative;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(241, 245, 249, 0.9) 100%),
+    url('https://www.dropbox.com/scl/fi/8m4sg2ph32whxpd5phv70/FB_IMG_1779455185471.jpg?rlkey=2hwa1il92wrclccve3i19dk5p&st=b9d37sjk&raw=1');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(1px);
 }
 
 .mono {
@@ -51,6 +67,8 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  position: relative;
+  z-index: 1;
 }
 
 .exec-header {
@@ -319,15 +337,14 @@ table.radar-table tbody tr:hover {
 .tv-shell {
   min-height: 100vh;
   width: 100%;
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: clamp(10px, 1.5vh, 18px);
   padding: clamp(10px, 1.6vh, 22px) clamp(12px, 2vw, 32px);
-  background:
-    radial-gradient(circle at top right, rgba(29, 78, 216, 0.08), transparent 45%),
-    radial-gradient(circle at bottom left, rgba(217, 119, 6, 0.07), transparent 45%),
-    var(--bg-page);
+  background: transparent;
 }
 
 .tv-topbar {
