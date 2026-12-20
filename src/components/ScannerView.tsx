@@ -403,9 +403,16 @@ export const ScannerView: React.FC = () => {
     <div className="tv-shell">
       {/* STANDALONE TV TOP BAR (NO ADVISER / PORTAL / PRINCIPAL TABS) */}
       <header className="tv-topbar">
-        <div className="tv-brand">
-          <h1>LAS PIÑAS CAA NATIONAL HIGH SCHOOL</h1>
-          <p>PROJECT RADAR — REAL-TIME GATE ATTENDANCE DISPLAY</p>
+        <div className="tv-brand" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <img
+            src="/icons/radar-logo.svg"
+            alt="Project RADAR Logo"
+            style={{ width: 44, height: 44, borderRadius: 12, flexShrink: 0 }}
+          />
+          <div>
+            <h1>LAS PIÑAS CAA NATIONAL HIGH SCHOOL</h1>
+            <p>PROJECT RADAR — REAL-TIME GATE ATTENDANCE DISPLAY</p>
+          </div>
         </div>
 
         <div className="tv-controls">

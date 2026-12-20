@@ -110,7 +110,9 @@ export const PortalView: React.FC = () => {
       <header className="exec-header">
         <div className="exec-header-inner">
           <div className="brand-row">
-            <div className="brand-crest">🛡️</div>
+            <div className="brand-crest">
+              <img src="/icons/radar-logo.svg" alt="Project RADAR Logo" />
+            </div>
             <div className="brand-copy">
               <div className="brand-eyebrow">DepEd SDO Las Piñas</div>
               <div className="brand-title">Las Piñas CAA National High School</div>
