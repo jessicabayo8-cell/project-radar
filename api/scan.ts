@@ -186,21 +186,13 @@ export default async function handler(
   };
 
   // MANDATORY 3-WAY FAN-OUT:
-  // 1) Grade Level Terminal (fromMainSystem: true prevents GAS from double-sending SMS/Main)
-  // 2) Adviser Sheet / Relay (logs to LIVE_ATTENDANCE + sends Filipino DepEd email + logs MESSAGES_LOG)
-  // 3) Master Hub (fromTerminal: true logs to ATTENDANCE_log with daily duplicate guard)
-  const terminalPromise = terminalUrl
-    ? callGasPost(terminalUrl, {
-        ...basePayload,
-        fromMainSystem: true,
-      })
-    : Promise.resolve({
-        ok: false,
-        status: 0,
-        data: null,
-        rawText: '',
-        error: `No Grade Terminal URL configured for grade "${grade || 'unknown'}"`,
-      });
+  // Step 1: Run Adviser Sheet Relay, Master Hub, and Vercel SMSGate (if configured) in parallel.
+  // Step 2: Run Grade Terminal with exact flags so it handles Email fallback (if Adviser failed)
+  //         and/or SMS fallback (if Vercel SMSGate env vars are not set) on its FIRST call
+  //         without hitting TerminalCode.gs's duplicate guard!
+  const vercelSmsReady = Boolean(
+    RADAR_CONFIG.SMSGATE_USER && RADAR_CONFIG.SMSGATE_PASS
+  );
 
   const adviserPromise =
     relayUrl && relayUrl.startsWith('http')
@@ -223,7 +215,7 @@ export default async function handler(
     fromTerminal: true,
   });
 
-  // Server-side SMSGate dispatch for LATE / EARLY DISMISSAL
+  // Server-side SMSGate dispatch for LATE / EARLY DISMISSAL (when Vercel env vars are configured)
   const shouldSendSms = (isTardy || isEarly) && isValidPHMobile(parentPhone);
   const smsMessage = shouldSendSms
     ? buildFilipinoSmsText({
@@ -235,19 +227,36 @@ export default async function handler(
       })
     : '';
 
-  const smsPromise = shouldSendSms
-    ? dispatchSmsGate(parentPhone, smsMessage)
-    : Promise.resolve(null);
+  const smsPromise =
+    shouldSendSms && vercelSmsReady
+      ? dispatchSmsGate(parentPhone, smsMessage)
+      : Promise.resolve(null);
 
-  const [terminalResult, adviserResult, masterResult, smsResult] =
-    await Promise.all([
-      terminalPromise,
-      adviserPromise,
-      masterPromise,
-      smsPromise,
-    ]);
+  const [adviserResult, masterResult, smsResult] = await Promise.all([
+    adviserPromise,
+    masterPromise,
+    smsPromise,
+  ]);
 
-  // Email delivery tracking + fallback when Adviser Relay failed or is missing
+  const needTerminalEmail = Boolean(parentEmail && !adviserResult.ok);
+  const needTerminalSms = Boolean(shouldSendSms && (!vercelSmsReady || !smsResult?.ok));
+
+  const terminalResult = terminalUrl
+    ? await callGasPost(terminalUrl, {
+        ...basePayload,
+        fromMainSystem: !needTerminalEmail && !needTerminalSms,
+        relayUrl: needTerminalEmail ? '' : relayUrl,
+        parentPhone: needTerminalSms ? parentPhone : '',
+      })
+    : {
+        ok: false,
+        status: 0,
+        data: null,
+        rawText: '',
+        error: `No Grade Terminal URL configured for grade "${grade || 'unknown'}"`,
+      };
+
+  // Email delivery tracking
   let emailStatus: 'SENT' | 'FAILED' | 'SKIPPED' = 'SKIPPED';
   let emailDetails = 'No parentEmail on record';
 
@@ -255,24 +264,12 @@ export default async function handler(
     if (adviserResult.ok) {
       emailStatus = 'SENT';
       emailDetails = `Sent via Adviser Relay (${scanType} - ${punctuality})`;
-    } else if (terminalUrl) {
-      // Fallback: trigger Grade Terminal email dispatch without relayUrl so it sends MailApp fallback
-      const fallbackRes = await callGasPost(terminalUrl, {
-        ...basePayload,
-        relayUrl: '',
-        fromMainSystem: false,
-        fromTerminal: true,
-      });
-      if (fallbackRes.ok) {
-        emailStatus = 'SENT';
-        emailDetails = `Sent via Grade ${grade} Terminal Fallback (${adviserResult.error || 'Adviser relay unavailable'})`;
-      } else {
-        emailStatus = 'FAILED';
-        emailDetails = `Adviser Relay failed (${adviserResult.error}); Terminal fallback failed (${fallbackRes.error})`;
-      }
+    } else if (terminalResult.ok) {
+      emailStatus = 'SENT';
+      emailDetails = `Sent via Grade ${grade} Terminal Fallback (${adviserResult.error || 'Adviser relay unavailable'})`;
     } else {
       emailStatus = 'FAILED';
-      emailDetails = adviserResult.error || 'Adviser Relay unavailable and no Grade Terminal fallback';
+      emailDetails = `Adviser Relay failed (${adviserResult.error}); Terminal failed (${terminalResult.error})`;
     }
 
     recordMessageLog({
@@ -311,8 +308,12 @@ export default async function handler(
   if (smsResult) {
     smsStatusPayload = {
       triggered: true,
-      ok: smsResult.ok,
-      status: smsResult.status,
+      ok: smsResult.ok || (needTerminalSms && terminalResult.ok),
+      status: smsResult.ok
+        ? smsResult.status
+        : needTerminalSms && terminalResult.ok
+          ? 'SENT (TERMINAL)'
+          : smsResult.status,
       httpStatus: smsResult.httpStatus,
       responseBody: smsResult.responseBody,
       error: smsResult.error,
@@ -326,11 +327,45 @@ export default async function handler(
       studentName,
       channel: 'SMS',
       recipient: parentPhone,
-      status: smsResult.status,
+      status: smsResult.ok
+        ? smsResult.status
+        : needTerminalSms && terminalResult.ok
+          ? 'SENT'
+          : smsResult.status,
       httpStatus: smsResult.httpStatus,
       details: smsResult.ok
         ? `HTTP ${smsResult.httpStatus}: ${smsResult.responseBody || 'Accepted by SMSGate'}`
-        : `HTTP ${smsResult.httpStatus}: ${smsResult.error || smsResult.responseBody}`,
+        : needTerminalSms && terminalResult.ok
+          ? `Dispatched via Grade ${grade} Terminal fallback (${smsResult.error || 'Vercel SMSGate fallback'})`
+          : `HTTP ${smsResult.httpStatus}: ${smsResult.error || smsResult.responseBody}`,
+      payload: {
+        phone: parentPhone,
+        message: smsMessage,
+        grade,
+        section,
+        scanType,
+        punctuality,
+      },
+    });
+  } else if (needTerminalSms) {
+    smsStatusPayload = {
+      triggered: true,
+      ok: terminalResult.ok,
+      status: terminalResult.ok ? 'SENT (TERMINAL)' : 'FAILED',
+      recipient: parentPhone,
+      error: terminalResult.ok ? undefined : terminalResult.error,
+    };
+    recordMessageLog({
+      id: `${eventId}_SMS`,
+      timestamp,
+      lrn,
+      studentName,
+      channel: 'SMS',
+      recipient: parentPhone,
+      status: terminalResult.ok ? 'SENT' : 'FAILED',
+      details: terminalResult.ok
+        ? `Dispatched via Grade ${grade} Terminal`
+        : terminalResult.error || 'Terminal SMS failed',
       payload: {
         phone: parentPhone,
         message: smsMessage,
