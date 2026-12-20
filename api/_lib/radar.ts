@@ -253,10 +253,28 @@ export interface GasResponse<T = Record<string, unknown>> {
   error?: string;
 }
 
+function parseJsonOrJsonp<T>(rawText: string): T | null {
+  const trimmed = rawText.trim();
+  if (!trimmed) return null;
+  try {
+    return JSON.parse(trimmed) as T;
+  } catch {
+    const match = trimmed.match(/^[a-zA-Z_$][a-zA-Z0-9_$]*\(([\s\S]*)\);?\s*$/);
+    if (match && match[1]) {
+      try {
+        return JSON.parse(match[1]) as T;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
 export async function callGasGet<T = Record<string, unknown>>(
   baseUrl: string,
   params: Record<string, string>,
-  timeoutMs = 12000
+  timeoutMs = 15000
 ): Promise<GasResponse<T>> {
   if (!baseUrl || !baseUrl.startsWith('http')) {
     return { ok: false, status: 0, data: null, rawText: '', error: 'Missing GAS URL' };
@@ -273,13 +291,8 @@ export async function callGasGet<T = Record<string, unknown>>(
       signal: controller.signal,
     });
     const rawText = await resp.text();
-    let data: T | null = null;
-    try {
-      data = JSON.parse(rawText) as T;
-    } catch {
-      // GAS sometimes returns JSONP or HTML error page on misconfiguration
-    }
-    const ok = resp.ok && (data === null || (data as Record<string, unknown>).success !== false);
+    const data = parseJsonOrJsonp<T>(rawText);
+    const ok = resp.ok && data !== null && (data as Record<string, unknown>).success !== false;
     return {
       ok,
       status: resp.status,
