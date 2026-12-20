@@ -577,9 +577,17 @@ export const ScannerView: React.FC = () => {
                 alt={activeCard.student.name}
                 onError={(e) => {
                   const img = e.currentTarget;
-                  if (img.dataset.fallbackApplied) return;
-                  img.dataset.fallbackApplied = '1';
-                  img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(activeCard.student.name)}&size=512&background=0f2b5c&color=fff&bold=true`;
+                  const step = Number(img.dataset.fallbackStep || '0');
+                  if (step === 0) {
+                    img.dataset.fallbackStep = '1';
+                    img.src = `/photos/${activeCard.student.lrn}.jpeg`;
+                  } else if (step === 1) {
+                    img.dataset.fallbackStep = '2';
+                    img.src = `/photos/${activeCard.student.lrn}.png`;
+                  } else if (step === 2) {
+                    img.dataset.fallbackStep = '3';
+                    img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(activeCard.student.name)}&size=512&background=0f2b5c&color=fff&bold=true`;
+                  }
                 }}
               />
               <div className="tv-photo-ribbon">LPCAANHS &bull; S.Y. 2026–2027</div>
