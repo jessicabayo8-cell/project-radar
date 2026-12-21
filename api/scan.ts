@@ -245,8 +245,10 @@ export default async function handler(
     ? await callGasPost(terminalUrl, {
         ...basePayload,
         fromMainSystem: !needTerminalEmail && !needTerminalSms,
-        relayUrl: needTerminalEmail ? '' : relayUrl,
-        parentPhone: needTerminalSms ? parentPhone : '',
+        // Use truthy sentinel values so TerminalCode.gs does not re-read a broken 404 relayUrl
+        // or duplicate phone from its cached ROSTER sheet.
+        relayUrl: needTerminalEmail ? 'NONE' : relayUrl,
+        parentPhone: needTerminalSms ? parentPhone : '0000',
       })
     : {
         ok: false,
