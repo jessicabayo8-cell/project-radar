@@ -512,8 +512,8 @@ export function buildFilipinoEmailContent(params: {
   const isEarly = params.punctuality.toUpperCase().includes('EARLY');
   const gradeSection = `Baitang ${params.grade} - ${params.section}`;
   const filipinoActivity = isTimeIn
-    ? 'PAGPASOK SA PAARALAN (TIME IN)'
-    : 'PAGLABAS SA PAARALAN (TIME OUT)';
+    ? 'TIME IN (PAGPASOK SA PAARALAN)'
+    : 'TIME OUT (PAGLABAS SA PAARALAN)';
   const filipinoStatus = isTardy
     ? 'HULI SA ORAS (LATE ENTRY)'
     : isEarly
@@ -586,7 +586,7 @@ export function buildFilipinoEmailContent(params: {
                 <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;">
                   <td style="padding: 11px 14px; color: #475569; font-weight: 700;">Uri ng Scan</td>
                   <td style="padding: 11px 14px; text-align: right;">
-                    <span style="background-color: ${typeBadgeBg}; color: ${typeBadgeColor}; font-weight: 900; padding: 5px 12px; border-radius: 6px; font-size: 12px; display: inline-block;"><strong>${params.scanType} &mdash; ${filipinoActivity}</strong></span>
+                    <span style="background-color: ${typeBadgeBg}; color: ${typeBadgeColor}; font-weight: 900; padding: 5px 12px; border-radius: 6px; font-size: 12px; display: inline-block;"><strong>${filipinoActivity}</strong></span>
                   </td>
                 </tr>
                 <tr style="border-bottom: 1px solid #e2e8f0;">

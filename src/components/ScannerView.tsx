@@ -36,7 +36,6 @@ import {
 } from '../utils/radarHelpers';
 
 const ROSTER_CACHE_KEY = 'RADAR_STANDALONE_CACHE';
-const DEBOUNCE_COOLDOWN_MS = 2 * 60 * 1000;
 
 export const ScannerView: React.FC = () => {
   const [unlocked, setUnlocked] = useState<boolean>(
@@ -74,10 +73,12 @@ export const ScannerView: React.FC = () => {
     apiResult?: ScanApiResponse;
     queuedOffline?: boolean;
   } | null>(null);
+  const [unrecognizedLrn, setUnrecognizedLrn] = useState<{
+    lrn: string;
+    timestamp: string;
+  } | null>(null);
 
-  const localDebounceRef = useRef<Map<string, { ts: number; type: string }>>(
-    new Map()
-  );
+  const localDebounceRef = useRef<Set<string>>(new Set());
   const bufferRef = useRef('');
   const bufferTimerRef = useRef<number | null>(null);
   const cardTimerRef = useRef<number | null>(null);
@@ -137,10 +138,14 @@ export const ScannerView: React.FC = () => {
     const interval = window.setInterval(() => {
       if (navigator.onLine) runFlush();
     }, 8000);
+    const rosterInterval = window.setInterval(() => {
+      if (navigator.onLine) loadRoster();
+    }, 120000);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.clearInterval(interval);
+      window.clearInterval(rosterInterval);
     };
   }, [loadRoster, refreshQueue, runFlush]);
 
@@ -151,45 +156,47 @@ export const ScannerView: React.FC = () => {
       if (lrn.length < 4) return;
 
       const matched = roster[lrn];
-      const effectiveGrade =
-        matched?.grade || (terminalSelection !== 'ALL' ? terminalSelection : '');
-      const student: RosterStudent = matched || {
-        lrn,
-        name: `STUDENT ${lrn}`,
-        grade: effectiveGrade,
-        section: '',
-        sex: 'UNSPECIFIED',
-        parentEmail: '',
-        parentPhone: '',
-        relayUrl: '',
-      };
+      if (!matched) {
+        playScannerBeep(true);
+        setActiveCard(null);
+        setUnrecognizedLrn({
+          lrn,
+          timestamp: getManilaNow().timestampStr,
+        });
+        if (cardTimerRef.current) window.clearTimeout(cardTimerRef.current);
+        cardTimerRef.current = window.setTimeout(() => {
+          setUnrecognizedLrn(null);
+        }, 6000);
+        return;
+      }
+
+      setUnrecognizedLrn(null);
+      const student: RosterStudent = matched;
 
       const scanType = determineScheduleScanType(student.grade, scanMode);
       const punctuality = computeClientPunctuality(scanType, student.grade);
-      const nowMs = Date.now();
-      const prev = localDebounceRef.current.get(lrn);
+      const manila = getManilaNow();
+      const eventId = `${manila.dateYmd}_${lrn}_${scanType}`;
 
-      if (
-        prev &&
-        prev.type === scanType &&
-        nowMs - prev.ts < DEBOUNCE_COOLDOWN_MS
-      ) {
+      if (localDebounceRef.current.has(eventId)) {
         playScannerBeep(true);
         setActiveCard({
           student,
           scanType,
           punctuality,
-          timestamp: getManilaNow().timestampStr,
+          timestamp: manila.timestampStr,
           duplicate: true,
         });
+        if (cardTimerRef.current) window.clearTimeout(cardTimerRef.current);
+        cardTimerRef.current = window.setTimeout(() => {
+          setActiveCard(null);
+        }, 8000);
         return;
       }
 
       playScannerBeep(false);
-      localDebounceRef.current.set(lrn, { ts: nowMs, type: scanType });
-
-      const manila = getManilaNow();
-      const eventId = `${manila.dateYmd}_${lrn}_${scanType}`;
+      localDebounceRef.current.add(eventId);
+      const nowMs = Date.now();
       const scannerPin =
         terminalSelection === 'ALL'
           ? 'GATE-MAIN'
@@ -690,6 +697,33 @@ export const ScannerView: React.FC = () => {
                 </div>
               )}
             </div>
+          </div>
+        ) : unrecognizedLrn ? (
+          <div
+            className="tv-standby-card"
+            style={{ borderColor: 'var(--danger)', maxWidth: 680 }}
+          >
+            <div
+              className="tv-pulse-ring"
+              style={{
+                borderColor: 'var(--danger)',
+                background: 'rgba(220, 38, 38, 0.1)',
+              }}
+            >
+              <AlertTriangle size={46} color="#b91c1c" />
+            </div>
+            <span className="pill pill-red" style={{ fontSize: '0.88rem', padding: '6px 16px' }}>
+              UNRECOGNIZED LRN
+            </span>
+            <h2 style={{ fontSize: 'clamp(1.5rem, 2.8vw, 2.4rem)', fontWeight: 900, color: 'var(--danger)' }}>
+              HINDI NAKAREHISTRO SA ROSTER
+            </h2>
+            <div className="mono" style={{ fontSize: 'clamp(1.1rem, 2vw, 1.5rem)', fontWeight: 900, color: 'var(--deped-blue)', background: '#f8fafc', padding: '8px 18px', borderRadius: 12, border: '1.5px solid var(--border)' }}>
+              LRN: {unrecognizedLrn.lrn}
+            </div>
+            <p style={{ fontSize: 'clamp(0.88rem, 1.2vw, 1.1rem)', color: 'var(--text-muted)', fontWeight: 700 }}>
+              Hindi naitala sa system o queue. Pakisabi sa Class Adviser na i-sync ang estudyante gamit ang <strong>RADAR Sync</strong>.
+            </p>
           </div>
         ) : (
           <div className="tv-standby-card">
