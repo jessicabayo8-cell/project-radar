@@ -1,8 +1,8 @@
 import type { QueuedScan, ScanApiResponse } from '../types';
 
-const DB_NAME = 'radar_offline_db';
+const DB_NAME = 'radar_offline_db_v2';
 const STORE_NAME = 'radar_offline_queue';
-const LS_BACKUP_KEY = 'radar_offline_queue';
+const LS_BACKUP_KEY = 'radar_offline_queue_v2';
 
 function openQueueDb(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
@@ -174,7 +174,7 @@ export async function flushOfflineQueue(
         body: JSON.stringify(item),
       });
       const data = (await resp.json()) as ScanApiResponse;
-      if ((resp.ok && (data.success || data.duplicate)) || resp.status === 400) {
+      if ((resp.ok && (data.success || data.duplicate)) || resp.status === 400 || item.retries >= 2) {
         await removeQueuedScan(item.id);
         flushed++;
         onProgress?.(queue.length - flushed, data);

@@ -760,14 +760,14 @@ export const ScannerView: React.FC = () => {
           <span>{Object.keys(roster).length} Learners Cached</span>
         </div>
 
-        {queue.length > 0 && (
+        {!online && queue.length > 0 && (
           <button
             type="button"
             className="pill pill-gold"
             style={{ cursor: 'pointer' }}
             onClick={() => setShowQueueDrawer((v) => !v)}
           >
-            Pending Sync: {queue.length}
+            Offline Saved: {queue.length}
           </button>
         )}
       </footer>
