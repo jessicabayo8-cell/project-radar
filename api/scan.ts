@@ -249,6 +249,13 @@ export default async function handler(
         // or duplicate phone from its cached ROSTER sheet.
         relayUrl: needTerminalEmail ? 'NONE' : relayUrl,
         parentPhone: needTerminalSms ? parentPhone : '0000',
+        ...(needTerminalEmail
+          ? {
+              emailSubject: emailContent.subject,
+              messageBody: emailContent.messageBody,
+              htmlEmailBody: emailContent.htmlEmailBody,
+            }
+          : {}),
       })
     : {
         ok: false,
