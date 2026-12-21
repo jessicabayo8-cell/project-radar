@@ -137,6 +137,23 @@ export async function updateQueuedScanError(
   }
 }
 
+export async function clearOfflineQueue(): Promise<void> {
+  writeLsBackup([]);
+  const db = await openQueueDb();
+  if (db) {
+    await new Promise<void>((resolve) => {
+      try {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  }
+}
+
 export async function flushOfflineQueue(
   onProgress?: (remaining: number, lastResult?: ScanApiResponse) => void
 ): Promise<{ flushed: number; remaining: number }> {
@@ -157,7 +174,7 @@ export async function flushOfflineQueue(
         body: JSON.stringify(item),
       });
       const data = (await resp.json()) as ScanApiResponse;
-      if (resp.ok && data.success) {
+      if ((resp.ok && (data.success || data.duplicate)) || resp.status === 400) {
         await removeQueuedScan(item.id);
         flushed++;
         onProgress?.(queue.length - flushed, data);

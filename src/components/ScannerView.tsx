@@ -22,6 +22,7 @@ import type {
   TerminalSelection,
 } from '../types';
 import {
+  clearOfflineQueue,
   enqueueOfflineScan,
   flushOfflineQueue,
   getQueuedScans,
@@ -127,7 +128,9 @@ export const ScannerView: React.FC = () => {
 
   useEffect(() => {
     loadRoster();
-    refreshQueue();
+    refreshQueue().then(() => {
+      if (navigator.onLine) runFlush();
+    });
     const onOnline = () => {
       setOnline(true);
       runFlush();
@@ -274,17 +277,10 @@ export const ScannerView: React.FC = () => {
           body: JSON.stringify(payload),
         });
         const data = (await resp.json()) as ScanApiResponse;
-        const terminalFailed =
-          data.routing?.gradeTerminal.urlConfigured && !data.routing.gradeTerminal.ok;
-        const masterFailed = data.routing && !data.routing.masterHub.ok;
-        if (!data.duplicate && (!resp.ok || !data.success || terminalFailed || masterFailed)) {
+        if (!data.duplicate && (!resp.ok || !data.success)) {
           const updated = await enqueueOfflineScan({
             ...payload,
-            lastError:
-              data.error ||
-              (terminalFailed ? 'Grade Terminal pending retry' : undefined) ||
-              (masterFailed ? 'Master Hub pending retry' : undefined) ||
-              `HTTP ${resp.status}`,
+            lastError: data.error || `HTTP ${resp.status}`,
           });
           setQueue(updated);
         }
@@ -516,15 +512,29 @@ export const ScannerView: React.FC = () => {
             <div className="card-title" style={{ color: '#b45309' }}>
               <AlertTriangle size={16} /> Offline Scan Queue ({queue.length} pending)
             </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ padding: '6px 12px', fontSize: '0.74rem' }}
-              disabled={!online || flushing || queue.length === 0}
-              onClick={runFlush}
-            >
-              <RefreshCw size={14} /> {flushing ? 'Flushing...' : 'Flush Now'}
-            </button>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ padding: '6px 12px', fontSize: '0.74rem' }}
+                disabled={!online || flushing || queue.length === 0}
+                onClick={runFlush}
+              >
+                <RefreshCw size={14} /> {flushing ? 'Flushing...' : 'Flush Now'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ padding: '6px 12px', fontSize: '0.74rem' }}
+                onClick={async () => {
+                  await clearOfflineQueue();
+                  setQueue([]);
+                  setShowQueueDrawer(false);
+                }}
+              >
+                Clear
+              </button>
+            </div>
           </div>
           {queue.length === 0 ? (
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>
@@ -750,14 +760,16 @@ export const ScannerView: React.FC = () => {
           <span>{Object.keys(roster).length} Learners Cached</span>
         </div>
 
-        <button
-          type="button"
-          className={`pill ${queue.length > 0 ? 'pill-gold' : 'pill-slate'}`}
-          style={{ cursor: 'pointer' }}
-          onClick={() => setShowQueueDrawer((v) => !v)}
-        >
-          Offline Queue: {queue.length}
-        </button>
+        {queue.length > 0 && (
+          <button
+            type="button"
+            className="pill pill-gold"
+            style={{ cursor: 'pointer' }}
+            onClick={() => setShowQueueDrawer((v) => !v)}
+          >
+            Pending Sync: {queue.length}
+          </button>
+        )}
       </footer>
     </div>
   );
