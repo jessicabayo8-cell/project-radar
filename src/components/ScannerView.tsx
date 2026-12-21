@@ -270,7 +270,7 @@ export const ScannerView: React.FC = () => {
         const terminalFailed =
           data.routing?.gradeTerminal.urlConfigured && !data.routing.gradeTerminal.ok;
         const masterFailed = data.routing && !data.routing.masterHub.ok;
-        if (!resp.ok || !data.success || terminalFailed || masterFailed) {
+        if (!data.duplicate && (!resp.ok || !data.success || terminalFailed || masterFailed)) {
           const updated = await enqueueOfflineScan({
             ...payload,
             lastError:

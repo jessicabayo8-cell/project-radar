@@ -104,11 +104,11 @@ export default async function handler(
   let parentPhone = formatPHMobileNumber(body.parentPhone);
   let relayUrl = String(body.relayUrl || '').trim();
 
-  if (!studentName || !grade || !section || !parentEmail || !parentPhone || !relayUrl) {
+  if (!studentName || !grade) {
     const rosterRes = await callGasGet<{
       success?: boolean;
       roster?: Record<string, Record<string, unknown>>;
-    }>(RADAR_CONFIG.MAIN_SYSTEM_URL, { action: 'getRoster' }, 8000);
+    }>(RADAR_CONFIG.MAIN_SYSTEM_URL, { action: 'getRoster' }, 5000);
 
     let matched = rosterRes.data?.roster?.[lrn];
     if (!matched) {
@@ -196,12 +196,16 @@ export default async function handler(
 
   const adviserPromise =
     relayUrl && relayUrl.startsWith('http')
-      ? callGasPost(relayUrl, {
-          ...basePayload,
-          fromTerminal: true,
-          messageBody: emailContent.messageBody,
-          htmlEmailBody: emailContent.htmlEmailBody,
-        })
+      ? callGasPost(
+          relayUrl,
+          {
+            ...basePayload,
+            fromTerminal: true,
+            messageBody: emailContent.messageBody,
+            htmlEmailBody: emailContent.htmlEmailBody,
+          },
+          4500
+        )
       : Promise.resolve({
           ok: false,
           status: 0,
@@ -210,10 +214,14 @@ export default async function handler(
           error: 'No Adviser relayUrl configured for this learner',
         });
 
-  const masterPromise = callGasPost(RADAR_CONFIG.MAIN_SYSTEM_URL, {
-    ...basePayload,
-    fromTerminal: true,
-  });
+  const masterPromise = callGasPost(
+    RADAR_CONFIG.MAIN_SYSTEM_URL,
+    {
+      ...basePayload,
+      fromTerminal: true,
+    },
+    6500
+  );
 
   // Server-side SMSGate dispatch for LATE / EARLY DISMISSAL (when Vercel env vars are configured)
   const shouldSendSms = (isTardy || isEarly) && isValidPHMobile(parentPhone);
@@ -242,21 +250,25 @@ export default async function handler(
   const needTerminalSms = Boolean(shouldSendSms && (!vercelSmsReady || !smsResult?.ok));
 
   const terminalResult = terminalUrl
-    ? await callGasPost(terminalUrl, {
-        ...basePayload,
-        fromMainSystem: !needTerminalEmail && !needTerminalSms,
-        // Use truthy sentinel values so TerminalCode.gs does not re-read a broken 404 relayUrl
-        // or duplicate phone from its cached ROSTER sheet.
-        relayUrl: needTerminalEmail ? 'NONE' : relayUrl,
-        parentPhone: needTerminalSms ? parentPhone : '0000',
-        ...(needTerminalEmail
-          ? {
-              emailSubject: emailContent.subject,
-              messageBody: emailContent.messageBody,
-              htmlEmailBody: emailContent.htmlEmailBody,
-            }
-          : {}),
-      })
+    ? await callGasPost(
+        terminalUrl,
+        {
+          ...basePayload,
+          fromMainSystem: !needTerminalEmail && !needTerminalSms,
+          // Use truthy sentinel values so TerminalCode.gs does not re-read a broken 404 relayUrl
+          // or duplicate phone from its cached ROSTER sheet.
+          relayUrl: needTerminalEmail ? 'NONE' : relayUrl,
+          parentPhone: needTerminalSms ? parentPhone : '0000',
+          ...(needTerminalEmail
+            ? {
+                emailSubject: emailContent.subject,
+                messageBody: emailContent.messageBody,
+                htmlEmailBody: emailContent.htmlEmailBody,
+              }
+            : {}),
+        },
+        6500
+      )
     : {
         ok: false,
         status: 0,
